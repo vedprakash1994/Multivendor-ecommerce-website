@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.angular/
+.env
+.vs/
+.idea/
+.DS_Store
+.user
+.local-tools/
+.local-nuget/

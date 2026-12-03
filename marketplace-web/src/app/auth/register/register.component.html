@@ -1,0 +1,37 @@
+<main class="auth-layout">
+  <section class="story-panel" aria-label="Become a Marketlane maker">
+    <a class="brand" routerLink="/">Marketlane</a>
+    <div class="story-copy"><p class="eyebrow">FOR THE MAKERS AND FINDERS</p><h1>There’s room<br>for your kind<br>of <em>good.</em></h1><p>Join a thoughtful community of independent shops and curious customers.</p></div>
+    <div class="story-footer"><span>02 / 03</span><span>Small shops. Big stories.</span></div>
+    <div class="still-life" aria-hidden="true"><div class="still-sun"></div><div class="still-leaf leaf-a"></div><div class="still-leaf leaf-b"></div><div class="still-vase"></div></div>
+  </section>
+
+  <section class="form-panel">
+    <a class="back-link" routerLink="/">← Back to the marketplace</a>
+    <div class="form-wrap">
+      <div class="form-heading"><p class="eyebrow">START YOUR MARKETLANE ACCOUNT</p><h2>Make yourself at home.</h2><p>Create an account to shop independent.</p></div>
+      @if (errorMessage()) { <div class="form-error" role="alert">{{ errorMessage() }}</div> }
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <label for="register-email">Email address</label>
+        <input id="register-email" type="email" formControlName="email" autocomplete="email" placeholder="you@example.com" [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched" />
+        @if (form.controls.email.touched && form.controls.email.hasError('required')) { <span class="field-error">Enter your email address.</span> }
+        @if (form.controls.email.touched && form.controls.email.hasError('email')) { <span class="field-error">Enter a valid email address.</span> }
+
+        <label for="register-password">Create a password</label>
+        <div class="password-field"><input id="register-password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="new-password" placeholder="At least 12 characters" [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched" /><button type="button" class="reveal" (click)="togglePassword()">{{ showPassword() ? 'Hide' : 'Show' }}</button></div>
+        @if (form.controls.password.touched && form.controls.password.hasError('required')) { <span class="field-error">Create a password.</span> }
+        @if (form.controls.password.touched && form.controls.password.hasError('minlength')) { <span class="field-error">Use at least 12 characters.</span> }
+
+        <label for="confirm-password">Confirm password</label>
+        <input id="confirm-password" type="password" formControlName="confirmPassword" autocomplete="new-password" placeholder="Enter your password again" [attr.aria-invalid]="form.controls.confirmPassword.invalid && form.controls.confirmPassword.touched" />
+        @if (form.controls.confirmPassword.touched && form.controls.confirmPassword.hasError('required')) { <span class="field-error">Confirm your password.</span> }
+        @if (form.controls.confirmPassword.touched && form.hasError('passwordMismatch')) { <span class="field-error">The passwords do not match.</span> }
+
+        <button class="submit-button" type="submit" [disabled]="form.invalid || submitting()">{{ submitting() ? 'Creating your account…' : 'Create account' }} <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="terms-note">By creating an account, you agree to shop kindly and support independent makers.</p>
+      <p class="switch-page">Already have an account? <a routerLink="/sign-in">Sign in</a></p>
+    </div>
+    <span class="copyright">© 2026 Marketlane Marketplace</span>
+  </section>
+</main>

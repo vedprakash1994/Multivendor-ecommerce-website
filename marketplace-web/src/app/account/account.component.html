@@ -1,0 +1,15 @@
+<main class="account-page">
+  <header><a class="brand" routerLink="/">Marketlane</a><button type="button" (click)="signOut()">Sign out</button></header>
+  <section class="account-card">
+    <p class="eyebrow">YOUR MARKETLANE ACCOUNT</p>
+    @if (user(); as currentUser) {
+      <h1>Welcome in.</h1>
+      <p class="intro">You’re signed in and ready to explore independent shops.</p>
+      <div class="profile-row"><span class="avatar">{{ currentUser.email.charAt(0).toUpperCase() }}</span><div><strong>{{ currentUser.email }}</strong><span>{{ currentUser.role }} account</span></div></div>
+      <a class="shop-link" routerLink="/">Back to the marketplace <span aria-hidden="true">→</span></a>
+    } @else {
+      <h1>Checking your session…</h1>
+      <p class="intro">We’re confirming your secure access.</p>
+    }
+  </section>
+</main>

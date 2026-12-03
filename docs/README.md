@@ -1,0 +1,14 @@
+# Project documentation
+
+Read these guides in order. Each explains **what** a concept is, **why** this project uses it, **when** to apply it, and **where** to find it in the code.
+
+1. [Requirements and scope](00-requirements.md)
+2. [.NET architecture and dependency injection](01-dotnet-architecture-and-di.md)
+3. [OOP, SOLID, and coding standards](02-oop-solid-and-coding-standards.md)
+4. [SQL Server, EF Core, and migrations](03-sql-server-and-ef-core.md)
+5. [JWT authentication and authorization](04-jwt-authentication.md)
+6. [Angular pages, components, and RxJS](05-angular-and-rxjs.md)
+7. [RabbitMQ messaging](06-rabbitmq.md)
+8. [Local workflow and verification](07-local-workflow.md)
+
+When a feature changes, update its guide and this index in the same change. The root README describes what currently works; future items are marked so they are not mistaken for implemented features.

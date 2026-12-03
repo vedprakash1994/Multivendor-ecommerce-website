@@ -1,0 +1,23 @@
+using System.Collections.Concurrent;
+using Marketplace.Application.Authentication;
+using Marketplace.Domain.Users;
+
+namespace Marketplace.Infrastructure.Authentication;
+
+public sealed class InMemoryUserRepository : IUserRepository
+{
+    private readonly ConcurrentDictionary<string, MarketplaceUser> _users = new(StringComparer.OrdinalIgnoreCase);
+
+    public Task<MarketplaceUser?> FindByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _users.TryGetValue(email, out var user);
+        return Task.FromResult(user);
+    }
+
+    public Task<bool> AddAsync(MarketplaceUser user, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_users.TryAdd(user.Email, user));
+    }
+}

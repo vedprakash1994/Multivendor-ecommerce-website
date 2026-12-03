@@ -1,0 +1,51 @@
+<main class="page">
+  <header class="topbar">
+    <a class="brand" routerLink="/">Marketlane</a>
+    <nav aria-label="Main navigation">
+      <a routerLink="/">Shop</a>
+      @if (auth.isAuthenticated()) {
+        <a routerLink="/account">My account</a>
+      } @else {
+        <a routerLink="/sign-in">Sign in</a>
+        <a class="nav-cta" routerLink="/register">Open your shop</a>
+      }
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">A MARKETPLACE FOR THE MADE-WELL</p>
+      <h1>Good things<br>come from<br><em>good makers.</em></h1>
+      <p class="hero-description">Meet independent shops and find pieces with a story behind them.</p>
+      <a class="hero-cta" href="#catalog">Explore the collection <span aria-hidden="true">↘</span></a>
+    </div>
+    <div class="hero-art" aria-label="Illustration of a handmade ceramic vase and leaves" role="img">
+      <div class="sun"></div><div class="leaf leaf-one"></div><div class="leaf leaf-two"></div><div class="vase"></div>
+      <span class="art-note">Made slowly.<br>Loved for years.</span>
+    </div>
+  </section>
+
+  <section class="catalog" id="catalog">
+    <div class="section-heading">
+      <div><p class="eyebrow">THE MARKETPLACE</p><h2>Worth discovering</h2></div>
+      <p>Thoughtful goods from independent sellers.</p>
+    </div>
+    <label class="search-box"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search products</span><input type="search" [formControl]="search" placeholder="Search the collection" /></label>
+    @if (products().length) {
+      <div class="grid">
+        @for (product of products(); track product.id; let index = $index) {
+          <article class="card">
+            <div class="product-art" [class.warm-art]="index % 2 === 1"><span aria-hidden="true">✳</span></div>
+            <div class="card-info"><div><p class="seller-label">INDEPENDENT SHOP</p><h3>{{ product.name }}</h3></div>
+              <div class="price-row"><strong>{{ product.price | currency }}</strong><span>{{ product.stockQuantity }} available</span></div>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="empty-state"><span>✳</span><p>The shelves are getting ready. Check back soon.</p></div>
+    }
+  </section>
+
+  <footer><a class="brand" routerLink="/">Marketlane</a><span>Independent by nature. Together by design.</span></footer>
+</main>

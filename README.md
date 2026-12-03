@@ -1,2 +1,100 @@
-# Multivendor-ecommerce-website
-Multivendor ecommerce website
+# Marketlane — multi-vendor e-commerce starter
+
+Marketlane is a learning project for a marketplace where customers browse independent sellers, create accounts, and eventually place orders that are fulfilled by the sellers who own those products. It uses a layered ASP.NET Core solution with an Angular storefront.
+
+## Implemented
+
+- Angular marketplace page with RxJS-backed product search.
+- Separate sign-in and registration pages, each with its own component, HTML template, and SCSS.
+- ASP.NET Core JWT registration and login; password hashes are stored, never plaintext passwords.
+- Protected account endpoint and Angular route guard/interceptor.
+- SQL Server persistence through EF Core and checked-in migrations.
+- SQL Server and RabbitMQ development containers in `compose.yaml`.
+- RabbitMQ `AccountRegistered` publisher and background consumer.
+- Product and split-order domain models demonstrating OOP and SOLID boundaries.
+
+See the [documentation index](docs/README.md) for requirements, architecture, concepts, code locations, and design choices.
+
+## Prerequisites
+
+- .NET 11 SDK.
+- Node.js 22 or newer and npm.
+- Docker Desktop running with Linux containers enabled.
+
+## Start on Windows PowerShell
+
+### 1. Set local container credentials
+
+From the repository root:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` and replace both sample passwords with strong local development passwords. `.env` is ignored by Git. Docker Compose uses these values to create the local SQL Server and RabbitMQ users.
+
+### 2. Start SQL Server and RabbitMQ
+
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+SQL Server listens on `localhost:1433`. RabbitMQ listens on `localhost:5672`; its management UI is at `http://localhost:15672`.
+
+### 3. Configure the API terminal
+
+Set the same passwords you entered in `.env`. Keep these values in your local shell or .NET User Secrets; do not put them in tracked files.
+
+```powershell
+$env:MSSQL_SA_PASSWORD = "<same SQL password from .env>"
+$env:ConnectionStrings__MarketplaceDb = "Server=localhost,1433;Database=MarketplaceDb;User Id=sa;Password=$env:MSSQL_SA_PASSWORD;Encrypt=True;TrustServerCertificate=True"
+$env:RabbitMq__UserName = "marketlane"
+$env:RabbitMq__Password = "<same RabbitMQ password from .env>"
+```
+
+The API generates a temporary signing key automatically in Development. It changes when the API restarts, so existing development tokens expire at restart. Production requires a stable signing key from a secret manager.
+
+### 4. Create or update the SQL schema
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project src/Marketplace.Infrastructure --startup-project src/Marketplace.Api
+```
+
+The initial migration creates user and product tables and inserts two demo products. Migrations are explicit; the API does not modify a production database schema automatically.
+
+### 5. Start the API
+
+In the same terminal where you set the environment variables:
+
+```powershell
+dotnet run --project src/Marketplace.Api
+```
+
+The API uses `https://localhost:7001` and `http://localhost:5001` with its launch profile.
+
+### 6. Start Angular
+
+In another terminal:
+
+```powershell
+cd marketplace-web
+npm ci
+npm start
+```
+
+Open `http://localhost:4200`. Try `/register`, then `/account`; sign out and try `/sign-in`. The account screen is protected by an Angular guard and calls the protected API endpoint with a JWT bearer token.
+
+## Build commands
+
+```powershell
+dotnet build Marketplace.sln
+cd marketplace-web
+npm ci
+npm run build
+```
+
+## Current learning-project limits
+
+User accounts are persisted in SQL Server; access tokens are short-lived JWTs held in browser memory. The API assigns the `Customer` role at registration. Seller onboarding, role administration, orders, payments, an outbox for reliable event publication, and refresh-token handling are future work. RabbitMQ currently demonstrates an account-registration event and consumer; it does not yet handle order fulfillment.
