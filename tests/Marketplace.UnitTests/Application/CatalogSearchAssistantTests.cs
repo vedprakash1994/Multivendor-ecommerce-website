@@ -153,4 +153,21 @@ public sealed class CatalogSearchAssistantTests
 
         Assert.True(result.Interpretation.InStockOnly);
     }
+
+    [Theory]
+    [InlineData("cheap gifts", "price_asc")]
+    [InlineData("budget earrings", "price_asc")]
+    [InlineData("premium coffee", "price_desc")]
+    public async Task Price_words_set_the_sort_when_the_model_does_not(string query, string expectedSort)
+    {
+        var result = await Search("{}", query: query);
+        Assert.Equal(expectedSort, result.Interpretation.Sort);
+    }
+
+    [Fact]
+    public async Task The_other_category_is_never_used_as_a_filter()
+    {
+        var result = await Search("""{"category":"other"}""", query: "cheap gifts");
+        Assert.Null(result.Interpretation.CategoryId);
+    }
 }

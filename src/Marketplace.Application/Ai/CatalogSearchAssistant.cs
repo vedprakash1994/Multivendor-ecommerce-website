@@ -35,7 +35,8 @@ public sealed partial class CatalogSearchAssistant(IChatClient chat, ICategoryRe
         Return only JSON with these optional fields:
           "keywords": 1 to 3 words that must appear in the product (a product type or theme, e.g. "mug", "coffee"), or null.
               Leave out words like gift, present, cheap, best, for, under, a, the.
-          "category": one slug from the list below, or null when unsure.
+          "category": one slug from the list below, only when the request names a kind of product.
+              Vague requests like "a gift for my sister" or "something nice" -> null. Never use "other".
           "minPrice", "maxPrice": only numbers the shopper actually wrote; "under N" is maxPrice N. Otherwise null.
           "inStockOnly": true only if the shopper explicitly says in stock or available; otherwise false.
           "sort": one of "price_asc", "price_desc", "newest", "name", or null. "cheapest" means price_asc.
@@ -132,6 +133,12 @@ public sealed partial class CatalogSearchAssistant(IChatClient chat, ICategoryRe
             "price_asc" or "price_desc" or "newest" or "name" => intent.Sort!.Trim().ToLowerInvariant(),
             _ => "name"
         };
+        // Price words are clear enough for code (the first eval run showed "cheap gifts" left unsorted).
+        if (sort == "name" && CheapWords().IsMatch(query)) sort = "price_asc";
+        else if (sort == "name" && ExpensiveWords().IsMatch(query)) sort = "price_desc";
+
+        // "Other" is a catch-all for sellers, never a useful search filter.
+        if (category?.Slug == "other") category = null;
 
         // A keyword that only repeats the category name would hide every product of that category.
         if (category is not null && keywords is not null &&
@@ -155,4 +162,10 @@ public sealed partial class CatalogSearchAssistant(IChatClient chat, ICategoryRe
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\b(in[- ]stock|available|ready to ship|ships? (now|today))\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex InStockWords();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(cheap|cheapest|cheaper|budget|affordable|inexpensive|low[- ]cost)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex CheapWords();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(expensive|priciest|premium|luxury|high[- ]end)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex ExpensiveWords();
 }

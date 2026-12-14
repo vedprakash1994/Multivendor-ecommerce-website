@@ -149,7 +149,8 @@ public sealed class FakeProductRepository : IProductRepository
 public sealed class FakeCategoryRepository : ICategoryRepository
 {
     public static readonly Guid Ceramics = Guid.NewGuid();
+    public static readonly Guid Other = Guid.NewGuid();
     public Task<bool> ExistsAsync(Guid categoryId, CancellationToken cancellationToken) => Task.FromResult(categoryId == Ceramics);
     public Task<IReadOnlyList<CategoryView>> ListWithCountsAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<CategoryView>>([new CategoryView(Ceramics, "Ceramics", "ceramics", 0)]);
+        Task.FromResult<IReadOnlyList<CategoryView>>([new CategoryView(Ceramics, "Ceramics", "ceramics", 0), new CategoryView(Other, "Other", "other", 0)]);
 }

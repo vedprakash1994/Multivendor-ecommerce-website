@@ -247,6 +247,7 @@ try {
     $testProjects = [ordered]@{
         'src/Marketplace.Application/Marketplace.Application.csproj' = @('Microsoft.Extensions.AI')
         'src/Marketplace.Api/Marketplace.Api.csproj' = @('OllamaSharp')
+        'evals/Marketplace.Evals/Marketplace.Evals.csproj' = @('OllamaSharp')
         'tests/Marketplace.UnitTests/Marketplace.UnitTests.csproj' = @('Microsoft.NET.Test.Sdk', 'xunit.v3', 'xunit.runner.visualstudio')
         'tests/Marketplace.Api.IntegrationTests/Marketplace.Api.IntegrationTests.csproj' = @('Microsoft.NET.Test.Sdk', 'xunit.v3', 'xunit.runner.visualstudio', 'Microsoft.AspNetCore.Mvc.Testing')
     }

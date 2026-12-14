@@ -1,0 +1,14 @@
+{
+  "model": "llama3.2:3b",
+  "date": "2026-12-14 16:59",
+  "search": {
+    "cases": 20,
+    "passed": 20,
+    "fieldAccuracy": 100
+  },
+  "descriptions": {
+    "cases": 6,
+    "passed": 5,
+    "checkAccuracy": 93.3
+  }
+}

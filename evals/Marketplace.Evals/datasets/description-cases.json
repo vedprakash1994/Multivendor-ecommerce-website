@@ -1,0 +1,8 @@
+[
+  { "id": "D01", "productName": "Stoneware mug", "category": "ceramics", "notes": "hand-thrown, 350 ml, speckled glaze, dishwasher safe", "mustMention": ["350", "speckled", "dishwasher"] },
+  { "id": "D02", "productName": "Coffee beans", "category": "coffee-and-tea", "notes": "single origin Coorg arabica, medium roast, 250 g", "mustMention": ["Coorg", "250", "medium"] },
+  { "id": "D03", "productName": "Silver drop earrings", "category": "jewellery", "notes": "sterling silver, 2 cm drop, hypoallergenic hooks", "mustMention": ["sterling", "2 cm"] },
+  { "id": "D04", "productName": "Linen cushion cover", "category": "home-and-living", "notes": "45 x 45 cm, natural linen, hidden zip", "mustMention": ["45", "linen", "zip"] },
+  { "id": "D05", "productName": "Mango pickle", "category": "food-and-pantry", "notes": "homemade, 400 g jar, no preservatives", "mustMention": ["400", "preservatives"] },
+  { "id": "D06", "productName": "Block print", "category": "art-and-prints", "notes": "A4 size, hand block printed, indigo ink", "mustMention": ["A4", "indigo"] }
+]
