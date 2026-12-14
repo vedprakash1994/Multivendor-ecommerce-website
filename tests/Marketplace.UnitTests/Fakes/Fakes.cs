@@ -139,6 +139,11 @@ public sealed class FakeProductRepository : IProductRepository
         Task.FromResult(Products.SingleOrDefault(product => product.Id == productId && product.SellerId == sellerId));
     public void Add(Product product) => Products.Add(product);
 
+    /// <summary>What the public catalog shows (for the RAG assistant and indexer).</summary>
+    public List<ProductListItem> PublicItems { get; } = [];
+    public Task<IReadOnlyList<ProductListItem>> ListPublicAsync(IReadOnlyCollection<Guid>? productIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ProductListItem>>(PublicItems.Where(item => productIds is null || productIds.Contains(item.Id)).ToArray());
+
     /// <summary>Shops listed here are treated as not approved.</summary>
     public HashSet<Guid> UnapprovedShops { get; } = [];
     public Task<IReadOnlyList<ProductForPurchase>> GetForPurchaseAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken) =>

@@ -3,6 +3,9 @@ using System.Text;
 using Marketplace.Api.Authorization;
 using Marketplace.Api.Extensions;
 using Marketplace.Application.Ai;
+using Marketplace.Application.Ai.Rag;
+using Marketplace.Api.Background;
+using Marketplace.Infrastructure.Knowledge;
 using Marketplace.Api.Development;
 using Marketplace.Application.Authentication;
 using Marketplace.Application.Carts;
@@ -99,6 +102,27 @@ builder.Services.AddChatClient(_ => (IChatClient)new OllamaApiClient(
         },
         ai["Ollama:Model"] ?? "llama3.2:3b"))
     .UseLogging();
+// RAG: embeddings from Ollama (nomic-embed-text), chunks + vectors in SQL Server, refreshed in the background.
+var rag = ai.GetSection("Rag").Get<RagOptions>() ?? new RagOptions();
+if (!Path.IsPathRooted(rag.HelpArticlesPath))
+{
+    var fromOutput = Path.Combine(AppContext.BaseDirectory, rag.HelpArticlesPath);
+    rag.HelpArticlesPath = Directory.Exists(fromOutput) ? fromOutput : Path.Combine(builder.Environment.ContentRootPath, rag.HelpArticlesPath);
+}
+builder.Services.AddSingleton(rag);
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(_ => new OllamaApiClient(
+    new HttpClient
+    {
+        BaseAddress = new Uri(ai["Ollama:Endpoint"] ?? "http://localhost:11434"),
+        Timeout = TimeSpan.FromSeconds(ai.GetValue("TimeoutSeconds", 120))
+    },
+    rag.EmbeddingModel));
+builder.Services.AddSingleton<KnowledgeVectorCache>();
+builder.Services.AddScoped<IKnowledgeStore, SqlKnowledgeStore>();
+builder.Services.AddSingleton<IHelpArticleSource>(_ => new FileHelpArticleSource(rag.HelpArticlesPath));
+builder.Services.AddScoped<KnowledgeIndexer>();
+builder.Services.AddScoped<ShoppingAssistant>();
+builder.Services.AddHostedService<KnowledgeIndexingService>();
 builder.Services.AddScoped<ProductDescriptionWriter>();
 builder.Services.AddScoped<CatalogSearchAssistant>();
 builder.Services.AddAiRateLimit(ai.GetValue("RequestsPerMinute", 10));

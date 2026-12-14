@@ -15,6 +15,7 @@ Marketlane is a learning project for a marketplace where customers browse indepe
 - Server-side cart and checkout: orders split per shop, stock reserved in one transaction with optimistic concurrency (no overselling), customer order history, seller "orders to ship" with mark-as-shipped, and an OrderPlaced event on its own RabbitMQ queue.
 - AI product description writer for sellers: Microsoft.Extensions.AI `IChatClient` with a local Ollama model (llama3.2:3b in Docker), structured JSON output, prompt-injection fencing, output cleaning, per-user rate limiting, and human review before saving.
 - Natural-language search ("cheapest coffee under 20"): the model translates the sentence into catalog filters, code extracts prices and checks every value, and search falls back to plain text when the model is unavailable.
+- RAG shopping assistant ("Ask Marketlane"): answers questions from product and help pages using Ollama embeddings (nomic-embed-text) stored in SQL Server, live prices and stock, cited sources, prompt-injection fencing and code checks on every answer. See [docs/17-rag-assistant.md](docs/17-rag-assistant.md).
 - AI evals: a fixed set of 20 search questions and 6 description cases scored against the real model (`run-evals.cmd`), with Markdown/JSON reports in `evals/reports`. Used to measure prompt changes and, later, the switch to Azure OpenAI. See [docs/16-evals.md](docs/16-evals.md).
 - SQL Server persistence through EF Core and checked-in migrations.
 - SQL Server and RabbitMQ development containers in `compose.yaml`.

@@ -29,6 +29,8 @@ public sealed class MarketplaceApiFactory : WebApplicationFactory<Program>, IAsy
     public RecordingMessagePublisher Messages { get; } = new();
     /// <summary>The AI model is faked in tests: fast, free, and able to simulate failures.</summary>
     public ScriptedChatClient Ai { get; } = new();
+    /// <summary>Deterministic word-based embeddings, so retrieval works without Ollama.</summary>
+    public FakeEmbeddingGenerator Embeddings { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -36,6 +38,9 @@ public sealed class MarketplaceApiFactory : WebApplicationFactory<Program>, IAsy
         Environment.SetEnvironmentVariable("ConnectionStrings__MarketplaceDb", ConnectionString);
         Environment.SetEnvironmentVariable("DevSeed__AdminEmail", AdminEmail);
         Environment.SetEnvironmentVariable("DevSeed__AdminPassword", AdminPassword);
+        // RAG: no background indexer in tests (tests call the reindex endpoint), and a threshold that fits the fake embeddings.
+        Environment.SetEnvironmentVariable("Ai__Rag__IndexIntervalSeconds", "0");
+        Environment.SetEnvironmentVariable("Ai__Rag__MinScore", "0.2");
 
         // Fresh schema for every test run, created by the real migrations (so migrations are tested too).
         var options = new DbContextOptionsBuilder<MarketplaceDbContext>().UseSqlServer(ConnectionString).Options;
@@ -55,6 +60,8 @@ public sealed class MarketplaceApiFactory : WebApplicationFactory<Program>, IAsy
         {
             services.RemoveAll<IChatClient>();
             services.AddSingleton<IChatClient>(Ai);
+            services.RemoveAll<IEmbeddingGenerator<string, Embedding<float>>>();
+            services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(Embeddings);
             services.RemoveAll<IMessagePublisher>();
             services.AddSingleton<IMessagePublisher>(Messages);
             // No RabbitMQ consumers in tests: remove every RabbitMqConsumer<T> background service.

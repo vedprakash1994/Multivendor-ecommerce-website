@@ -1,0 +1,53 @@
+<main class="page">
+  <header class="topbar">
+    <a class="brand" routerLink="/">Marketlane</a>
+    <a class="back" routerLink="/">← Back to the shop</a>
+  </header>
+
+  <section class="intro">
+    <p class="eyebrow">ASK MARKETLANE · AI</p>
+    <h1>Questions about products, delivery or returns?</h1>
+    <p class="hint">Answers come only from our product pages and help pages, with the sources listed underneath. Prices and stock are always current.</p>
+  </section>
+
+  <form class="ask" (submit)="$event.preventDefault(); ask()" aria-label="Ask the shopping assistant">
+    <label for="question" class="visually-hidden">Your question</label>
+    <textarea id="question" [formControl]="question" maxlength="300" rows="2" placeholder="e.g. Can I return earrings?"></textarea>
+    <button type="submit" [disabled]="asking() || question.value.trim().length < 3">{{ asking() ? 'Thinking…' : 'Ask' }}</button>
+  </form>
+  <div class="examples">
+    @for (example of examples; track example) {
+      <button type="button" (click)="ask(example)" [disabled]="asking()">{{ example }}</button>
+    }
+  </div>
+
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+  @if (result(); as answer) {
+    <section class="answer" role="status" aria-live="polite">
+      <p class="answer-text" [class.muted]="answer.kind !== 'answered'">{{ answer.answer }}</p>
+      @for (note of answer.notes; track note) { <p class="note">{{ note }}</p> }
+
+      @if (answer.sources.length) {
+        <h2>Sources</h2>
+        <ol class="sources">
+          @for (source of answer.sources; track source.number) {
+            <li>
+              <span class="number">[{{ source.number }}]</span>
+              <div>
+                @if (source.type === 'product') {
+                  <a [routerLink]="['/']" [queryParams]="{ search: source.title }"><strong>{{ source.title }}</strong></a>
+                  <span class="meta">{{ source.shopName }} · {{ source.price | currency }} ·
+                    {{ (source.stockQuantity ?? 0) > 0 ? source.stockQuantity + ' available' : 'Sold out' }}</span>
+                } @else {
+                  <strong>{{ source.title }}</strong><span class="meta">Help page</span>
+                }
+                <p>{{ source.excerpt }}</p>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+  }
+</main>

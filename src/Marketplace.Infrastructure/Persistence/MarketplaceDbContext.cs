@@ -5,6 +5,7 @@ using Marketplace.Domain.Orders;
 using Marketplace.Domain.Products;
 using Marketplace.Domain.Sellers;
 using Marketplace.Domain.Users;
+using Marketplace.Infrastructure.Knowledge;
 using Microsoft.EntityFrameworkCore;
 
 namespace Marketplace.Infrastructure.Persistence;
@@ -18,6 +19,7 @@ public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> 
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<SellerOrder> SellerOrders => Set<SellerOrder>();
+    public DbSet<KnowledgeChunkRecord> KnowledgeChunks => Set<KnowledgeChunkRecord>();
 
     async Task IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
     {
@@ -53,6 +55,21 @@ public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> 
             entity.HasData(
                 new { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), SellerId = DemoData.RoasteryShopId, CategoryId = DemoData.CoffeeCategoryId, CreatedAt = DemoData.SeededAt, Name = "Demo coffee beans", Description = "Medium roast, whole beans, 250 g.", Price = 14.50m, StockQuantity = 25, IsActive = true },
                 new { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"), SellerId = DemoData.ClayShopId, CategoryId = DemoData.CeramicsCategoryId, CreatedAt = DemoData.SeededAt, Name = "Demo ceramic mug", Description = "Hand-thrown stoneware mug, 350 ml.", Price = 18m, StockQuantity = 12, IsActive = true });
+        });
+
+        // RAG knowledge index: text chunks with their embedding vectors (FDE step 4).
+        modelBuilder.Entity<KnowledgeChunkRecord>(entity =>
+        {
+            entity.HasKey(row => row.Key);
+            entity.Property(row => row.Key).HasMaxLength(KnowledgeChunkRecord.KeyMaxLength);
+            entity.Property(row => row.SourceType).HasMaxLength(KnowledgeChunkRecord.SourceTypeMaxLength).IsRequired();
+            entity.Property(row => row.SourceId).HasMaxLength(KnowledgeChunkRecord.SourceIdMaxLength).IsRequired();
+            entity.Property(row => row.Title).HasMaxLength(KnowledgeChunkRecord.TitleMaxLength).IsRequired();
+            entity.Property(row => row.Content).IsRequired();
+            entity.Property(row => row.ContentHash).HasMaxLength(64).IsFixedLength().IsRequired();
+            entity.Property(row => row.Model).HasMaxLength(KnowledgeChunkRecord.ModelMaxLength).IsRequired();
+            entity.Property(row => row.Vector).IsRequired();
+            entity.HasIndex(row => new { row.Model, row.UpdatedAt });
         });
 
         modelBuilder.Entity<CartItem>(entity =>

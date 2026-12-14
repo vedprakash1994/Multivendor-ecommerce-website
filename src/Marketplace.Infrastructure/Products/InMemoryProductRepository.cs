@@ -35,5 +35,11 @@ public sealed class InMemoryProductRepository : IProductRepository
         Task.FromResult<IReadOnlyList<ProductForPurchase>>(_products.Where(product => productIds.Contains(product.Id))
             .Select(product => new ProductForPurchase(product, "Demo shop", true)).ToArray());
 
+    public Task<IReadOnlyList<ProductListItem>> ListPublicAsync(IReadOnlyCollection<Guid>? productIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ProductListItem>>(_products
+            .Where(product => product.IsActive && (productIds is null || productIds.Contains(product.Id)))
+            .Select(product => new ProductListItem(product.Id, product.SellerId, "Demo shop", product.CategoryId, "Other",
+                product.Name, product.Description, product.Price, product.StockQuantity)).ToArray());
+
     public void Add(Product product) => _products.Add(product);
 }

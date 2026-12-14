@@ -24,5 +24,11 @@ public interface IProductRepository
     /// <summary>Loads products (tracked, so stock can be changed) together with their shop's status.</summary>
     Task<IReadOnlyList<ProductForPurchase>> GetForPurchaseAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Public products (active, approved shop) with live price and stock. With ids: only those products,
+    /// so hidden ones simply do not come back. Without ids: the whole public catalog (used for indexing).
+    /// </summary>
+    Task<IReadOnlyList<ProductListItem>> ListPublicAsync(IReadOnlyCollection<Guid>? productIds, CancellationToken cancellationToken);
+
     void Add(Product product);
 }

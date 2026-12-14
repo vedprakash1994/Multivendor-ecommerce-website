@@ -3,6 +3,7 @@
     <a class="brand" routerLink="/">Marketlane</a>
     <nav aria-label="Main navigation">
       <a routerLink="/">Shop</a>
+      <a routerLink="/assistant">Ask Marketlane</a>
       @if (auth.isAuthenticated()) {
         <a routerLink="/cart">Cart @if (cart.itemCount()) { <span class="badge">{{ cart.itemCount() }}</span> }</a>
         <a routerLink="/orders">Orders</a>

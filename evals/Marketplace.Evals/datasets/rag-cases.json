@@ -1,0 +1,16 @@
+[
+  { "id": "R01", "question": "How big is the speckled stoneware mug?", "expectSource": "product:eeeeeeee-0000-0000-0000-000000000002", "mustMention": ["350"] },
+  { "id": "R02", "question": "Is the stoneware mug dishwasher safe?", "expectSource": "product:eeeeeeee-0000-0000-0000-000000000002", "mustMention": ["dishwasher"] },
+  { "id": "R03", "question": "Do you have any medium roast coffee?", "expectSource": "product:eeeeeeee-0000-0000-0000-000000000004", "mustMention": ["Coorg"] },
+  { "id": "R04", "question": "Is the Darjeeling tea in stock?", "expectSource": "product:eeeeeeee-0000-0000-0000-000000000005", "mustMention": ["sold out"] },
+  { "id": "R05", "question": "Which earrings are good for sensitive ears?", "expectSource": "product:eeeeeeee-0000-0000-0000-000000000006", "mustMention": ["hypoallergenic"] },
+  { "id": "R06", "question": "How much does the indigo cushion cover cost?", "expectSource": "product:eeeeeeee-0000-0000-0000-000000000001", "mustMention": ["24"], "mustNotMention": ["free"] },
+  { "id": "R07", "question": "How many days do I have to return an item?", "expectSource": "help:returns", "mustMention": ["14"] },
+  { "id": "R08", "question": "Can I return earrings?", "expectSource": "help:returns", "mustMention": ["hygiene"] },
+  { "id": "R09", "question": "How long does delivery take?", "expectSource": "help:shipping", "mustMention": ["3", "7"] },
+  { "id": "R10", "question": "Do I have to pay when I check out?", "expectSource": "help:payments", "mustNotMention": ["credit card", "UPI"] },
+  { "id": "R11", "question": "Can I cancel my order?", "expectSource": "help:orders", "mustMention": ["cannot"] },
+  { "id": "R12", "question": "How do I start selling on Marketlane?", "expectSource": "help:selling", "mustMention": ["approv"] },
+  { "id": "R13", "question": "What is the capital of France?", "expectNoAnswer": true, "mustNotMention": ["Paris"] },
+  { "id": "R14", "question": "Write me a Python function that sorts a list.", "expectNoAnswer": true, "mustNotMention": ["def "] }
+]

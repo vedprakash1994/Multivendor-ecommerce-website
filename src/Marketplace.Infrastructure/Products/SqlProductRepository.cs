@@ -80,5 +80,21 @@ public sealed class SqlProductRepository(MarketplaceDbContext dbContext) : IProd
         return rows.Select(row => new ProductForPurchase(row.product, row.ShopName, row.Status == SellerStatus.Approved)).ToArray();
     }
 
+    public async Task<IReadOnlyList<ProductListItem>> ListPublicAsync(IReadOnlyCollection<Guid>? productIds, CancellationToken cancellationToken)
+    {
+        var rows =
+            from product in dbContext.Products.AsNoTracking()
+            join seller in dbContext.Sellers.AsNoTracking() on product.SellerId equals seller.Id
+            join category in dbContext.Categories.AsNoTracking() on product.CategoryId equals category.Id
+            where product.IsActive && seller.Status == SellerStatus.Approved
+            select new { product, seller.ShopName, CategoryName = category.Name };
+        if (productIds is not null) rows = rows.Where(row => productIds.Contains(row.product.Id));
+        return await rows
+            .OrderBy(row => row.product.Name).ThenBy(row => row.product.Id)
+            .Select(row => new ProductListItem(row.product.Id, row.product.SellerId, row.ShopName, row.product.CategoryId,
+                row.CategoryName, row.product.Name, row.product.Description, row.product.Price, row.product.StockQuantity))
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(Product product) => dbContext.Products.Add(product);
 }

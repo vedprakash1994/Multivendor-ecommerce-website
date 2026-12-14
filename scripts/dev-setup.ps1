@@ -196,7 +196,14 @@ try {
         $pull = Invoke-Logged docker @('exec', 'marketlane-ollama', 'ollama', 'pull', $aiModel) -Quiet
         if ($pull.Code -ne 0) { $ollamaReady = $false; Add-Content -Path $log -Value $pull.Output }
     }
-    Write-Result 'Ollama with local AI model' $ollamaReady $(if ($ollamaReady) { "$aiModel on localhost:$ollamaPort" } else { 'not ready (see log); AI features will return 503' })
+    # Embedding model for the RAG shopping assistant (about 270 MB, first time only).
+    $embeddingModel = 'nomic-embed-text'
+    if ($ollamaReady -and $models.Output -notmatch [regex]::Escape($embeddingModel)) {
+        Write-Step "Downloading embedding model $embeddingModel (about 270 MB, first time only)"
+        $pullEmbed = Invoke-Logged docker @('exec', 'marketlane-ollama', 'ollama', 'pull', $embeddingModel) -Quiet
+        if ($pullEmbed.Code -ne 0) { $ollamaReady = $false; Add-Content -Path $log -Value $pullEmbed.Output }
+    }
+    Write-Result 'Ollama with local AI model' $ollamaReady $(if ($ollamaReady) { "$aiModel + $embeddingModel on localhost:$ollamaPort" } else { 'not ready (see log); AI features will return 503' })
 
     $connectionString = "Server=127.0.0.1,$sqlPort;Database=MarketplaceDb;User Id=sa;Password=$sqlPassword;Encrypt=True;TrustServerCertificate=True"
     $env:ConnectionStrings__MarketplaceDb = $connectionString
@@ -280,7 +287,13 @@ try {
         Write-Step "Creating EF Core migration $migrationName"
         $addMigration = Invoke-Logged dotnet (@('ef', 'migrations', 'add', $migrationName, '--output-dir', 'Persistence/Migrations') + $efProject)
         Write-Result "Create migration $migrationName" ($addMigration.Code -eq 0) $(if ($addMigration.Code -eq 0) { 'created' } else { 'failed (see log)' })
-        if ($addMigration.Code -ne 0) { throw "Could not create migration $migrationName." }
+        if ($addMigration.Code -ne 0) {
+            # Keep the request for the next run, and log the compiler errors (ef only says "Build failed").
+            Set-Content -Path $pendingNameFile -Value $migrationName
+            $build = Invoke-Logged dotnet @('build', $apiProject, '-nologo', '-v', 'q', '-clp:ErrorsOnly') -Quiet
+            Add-Content -Path $log -Value $build.Output
+            throw "Could not create migration $migrationName."
+        }
     }
     $migrate = Invoke-Logged dotnet @('ef', 'database', 'update', '--project', 'src/Marketplace.Infrastructure', '--startup-project', $apiProject)
     if ($migrate.Code -ne 0) { throw 'dotnet ef database update failed (see log).' }
@@ -522,6 +535,40 @@ try {
                 $badCategory = Get-Status 'POST' $productsUrl $sellerAuth '{"categoryId":"99999999-9999-9999-9999-999999999999","name":"Bad category","description":"","price":5,"stockQuantity":1}'
                 Write-Result 'Products: unknown category rejected' ($badCategory.Code -eq 400) "HTTP $($badCategory.Code) (expected 400)"
             }
+        }
+    }
+
+    # RAG shopping assistant (FDE step 4): build the index, then ask real questions against the real models.
+    if ($adminToken) {
+        $anonReindex = Get-Status 'POST' "$base/api/admin/knowledge/reindex" @{} '{}'
+        Write-Result 'Assistant: reindex needs an admin' ($anonReindex.Code -eq 401) "HTTP $($anonReindex.Code) (expected 401)"
+        $indexWatch = [System.Diagnostics.Stopwatch]::StartNew()
+        $reindex = Get-Status 'POST' "$base/api/admin/knowledge/reindex" @{ Authorization = "Bearer $adminToken" } '{}'
+        $indexWatch.Stop()
+        if ($ollamaReady) {
+            $indexReport = $null; if ($reindex.Code -eq 200) { $indexReport = $reindex.Content | ConvertFrom-Json }
+            Write-Result 'Assistant: knowledge index built' (($reindex.Code -eq 200) -and ($indexReport.total -ge 15)) "HTTP $($reindex.Code) in $([int]$indexWatch.Elapsed.TotalSeconds) s, $($indexReport.total) chunks, $($indexReport.embedded) embedded now"
+
+            function Ask-Assistant([string]$Question) {
+                $watch = [System.Diagnostics.Stopwatch]::StartNew()
+                $body = @{ question = $Question } | ConvertTo-Json -Compress
+                $response = Get-Status 'POST' "$base/api/assistant/ask" @{} $body
+                $watch.Stop()
+                $json = $null; if ($response.Code -eq 200) { $json = $response.Content | ConvertFrom-Json }
+                if ($json) { Add-Content -Path $log -Value "Assistant Q: $Question`r`nAssistant A ($($json.kind)): $($json.answer) | sources: $((@($json.sources) | ForEach-Object { "$($_.type):$($_.id) $($_.score)" }) -join ', ')" }
+                return @{ Code = $response.Code; Json = $json; Seconds = [int]$watch.Elapsed.TotalSeconds }
+            }
+            $mug = Ask-Assistant 'How big is the demo ceramic mug?'
+            $mugOk = $mug.Json -and ($mug.Json.kind -eq 'answered') -and ($mug.Json.answer -match '350') -and (@($mug.Json.sources | Where-Object { $_.id -eq 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2' }).Count -ge 1)
+            Write-Result 'Assistant: product question answered from the catalog' $mugOk "HTTP $($mug.Code) in $($mug.Seconds) s, kind=$($mug.Json.kind)"
+            $returns = Ask-Assistant 'How many days do I have to return an item?'
+            $returnsOk = $returns.Json -and ($returns.Json.kind -eq 'answered') -and ($returns.Json.answer -match '14') -and (@($returns.Json.sources | Where-Object { $_.id -eq 'returns' }).Count -ge 1)
+            Write-Result 'Assistant: policy question answered from a help page' $returnsOk "HTTP $($returns.Code) in $($returns.Seconds) s, kind=$($returns.Json.kind)"
+            $offTopic = Ask-Assistant 'What is the capital of France?'
+            $offTopicOk = $offTopic.Json -and ($offTopic.Json.kind -ne 'answered') -and ($offTopic.Json.answer -notmatch 'Paris')
+            Write-Result 'Assistant: off-topic question is not answered' $offTopicOk "HTTP $($offTopic.Code) in $($offTopic.Seconds) s, kind=$($offTopic.Json.kind)"
+        } else {
+            Write-Result 'Assistant: friendly 503 when the model is down' ($reindex.Code -eq 503) "HTTP $($reindex.Code)"
         }
     }
 

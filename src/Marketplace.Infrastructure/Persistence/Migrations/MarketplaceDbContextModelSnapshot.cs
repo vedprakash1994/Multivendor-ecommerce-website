@@ -16,7 +16,7 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214074922_AddCartAndOrders";
+    public override string LastMigrationId => "20261214133248_AddKnowledgeChunks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -445,6 +445,59 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                         PasswordHash = "AA==",
                         Role = "Seller"
                     });
+            });
+
+        modelBuilder.Entity("Marketplace.Infrastructure.Knowledge.KnowledgeChunkRecord", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("ContentHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nchar(64)")
+                    .IsFixedLength();
+
+                b.Property<int>("Dimensions")
+                    .HasColumnType("int");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("SourceId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("SourceType")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<byte[]>("Vector")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.HasKey("Key");
+
+                b.HasIndex("Model", "UpdatedAt");
+
+                b.ToTable("KnowledgeChunks");
             });
 
         modelBuilder.Entity("Marketplace.Domain.Carts.CartItem", b =>
