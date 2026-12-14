@@ -10,5 +10,6 @@ export const routes: Routes = [
   { path: 'account', canActivate: [authGuard], loadComponent: () => import('./account/account.component').then(module => module.AccountComponent) },
   { path: 'become-seller', canActivate: [authGuard], loadComponent: () => import('./sellers/become-seller/become-seller.component').then(module => module.BecomeSellerComponent) },
   { path: 'admin/seller-applications', canActivate: [roleGuard(Roles.Admin)], loadComponent: () => import('./admin/seller-applications/seller-applications.component').then(module => module.SellerApplicationsComponent) },
+  { path: 'seller/products', canActivate: [roleGuard(Roles.Seller)], loadComponent: () => import('./seller/products/seller-products.component').then(module => module.SellerProductsComponent) },
   { path: '**', redirectTo: '' }
 ];

@@ -26,7 +26,7 @@ export class HomeComponent {
       this.search.valueChanges.pipe(startWith(''), debounceTime(250), distinctUntilChanged())
     ]).pipe(map(([products, query]) => {
       const normalizedQuery = query.trim().toLocaleLowerCase();
-      return normalizedQuery ? products.filter(product => product.name.toLocaleLowerCase().includes(normalizedQuery)) : products;
+      return normalizedQuery ? products.filter(product => `${product.name} ${product.shopName}`.toLocaleLowerCase().includes(normalizedQuery)) : products;
     })),
     { initialValue: [] as Product[] }
   );

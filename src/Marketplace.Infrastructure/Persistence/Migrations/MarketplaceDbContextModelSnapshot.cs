@@ -16,7 +16,7 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214065915_AddSellers";
+    public override string LastMigrationId => "20261214070811_AddSellerProducts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -33,6 +33,11 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("bit");
 
@@ -44,6 +49,12 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal>("Price")
                     .HasPrecision(18, 2)
                     .HasColumnType("decimal(18,2)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
 
                 b.Property<Guid>("SellerId")
                     .HasColumnType("uniqueidentifier");
@@ -63,6 +74,7 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"),
+                        Description = "Medium roast, whole beans, 250 g.",
                         IsActive = true,
                         Name = "Demo coffee beans",
                         Price = 14.50m,
@@ -72,6 +84,7 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"),
+                        Description = "Hand-thrown stoneware mug, 350 ml.",
                         IsActive = true,
                         Name = "Demo ceramic mug",
                         Price = 18m,
@@ -128,6 +141,28 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Sellers");
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("11111111-1111-1111-1111-111111111111"),
+                        AppliedAt = new DateTimeOffset(new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Description = "Small-batch coffee roasted every week.",
+                        ReviewedAt = new DateTimeOffset(new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        ShopName = "Northside Roastery",
+                        Status = "Approved",
+                        UserId = new Guid("33333333-3333-3333-3333-333333333333")
+                    },
+                    new
+                    {
+                        Id = new Guid("22222222-2222-2222-2222-222222222222"),
+                        AppliedAt = new DateTimeOffset(new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        Description = "Hand-thrown ceramics for everyday use.",
+                        ReviewedAt = new DateTimeOffset(new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                        ShopName = "Clay & Kiln Studio",
+                        Status = "Approved",
+                        UserId = new Guid("44444444-4444-4444-4444-444444444444")
+                    });
             });
 
         modelBuilder.Entity("Marketplace.Domain.Users.MarketplaceUser", b =>
@@ -157,6 +192,31 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("33333333-3333-3333-3333-333333333333"),
+                        Email = "demo-roastery@marketlane.local",
+                        PasswordHash = "AA==",
+                        Role = "Seller"
+                    },
+                    new
+                    {
+                        Id = new Guid("44444444-4444-4444-4444-444444444444"),
+                        Email = "demo-clay@marketlane.local",
+                        PasswordHash = "AA==",
+                        Role = "Seller"
+                    });
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Products.Product", b =>
+            {
+                b.HasOne("Marketplace.Domain.Sellers.Seller", null)
+                    .WithMany()
+                    .HasForeignKey("SellerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Marketplace.Domain.Sellers.Seller", b =>

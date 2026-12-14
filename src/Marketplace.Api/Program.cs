@@ -8,6 +8,7 @@ using Marketplace.Application.Persistence;
 using Marketplace.Application.Sellers;
 using Marketplace.Application.Products;
 using Marketplace.Application.Products.ListProducts;
+using Marketplace.Application.Products.SellerProducts;
 using Marketplace.Infrastructure.Authentication;
 using Marketplace.Infrastructure.Messaging;
 using Marketplace.Infrastructure.Persistence;
@@ -69,6 +70,7 @@ builder.Services.AddScoped<ListProductsHandler>();
 builder.Services.AddScoped<IUnitOfWork>(services => services.GetRequiredService<MarketplaceDbContext>());
 builder.Services.AddScoped<ISellerRepository, SqlSellerRepository>();
 builder.Services.AddScoped<SellerOnboardingService>();
+builder.Services.AddScoped<SellerProductService>();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCors(options => options.AddPolicy("Angular", policy =>

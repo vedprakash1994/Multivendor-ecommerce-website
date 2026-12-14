@@ -6,7 +6,8 @@
       @if (auth.isAuthenticated()) {
         <a routerLink="/account">My account</a>
         @if (auth.isAdmin()) { <a class="nav-cta" routerLink="/admin/seller-applications">Review shops</a> }
-        @else if (!auth.isSeller()) { <a class="nav-cta" routerLink="/become-seller">Open your shop</a> }
+        @else if (auth.isSeller()) { <a class="nav-cta" routerLink="/seller/products">My shop</a> }
+        @else { <a class="nav-cta" routerLink="/become-seller">Open your shop</a> }
       } @else {
         <a routerLink="/sign-in">Sign in</a>
         <a class="nav-cta" routerLink="/register" [queryParams]="{ next: '/become-seller' }">Open your shop</a>
@@ -38,7 +39,7 @@
         @for (product of products(); track product.id; let index = $index) {
           <article class="card">
             <div class="product-art" [class.warm-art]="index % 2 === 1"><span aria-hidden="true">✳</span></div>
-            <div class="card-info"><div><p class="seller-label">INDEPENDENT SHOP</p><h3>{{ product.name }}</h3></div>
+            <div class="card-info"><div><p class="seller-label">{{ product.shopName }}</p><h3>{{ product.name }}</h3></div>
               <div class="price-row"><strong>{{ product.price | currency }}</strong><span>{{ product.stockQuantity }} available</span></div>
             </div>
           </article>

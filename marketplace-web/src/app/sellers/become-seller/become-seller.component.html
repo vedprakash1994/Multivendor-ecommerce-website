@@ -9,7 +9,7 @@
       <p class="intro">Checking your shop application.</p>
     } @else if (auth.hasRole(roles.Seller)) {
       <h1>Your shop is open.</h1>
-      <p class="intro">You are a seller on Marketlane. Product management arrives in the next step.</p>
+      <p class="intro">You are a seller on Marketlane. <a routerLink="/seller/products">Manage your products →</a></p>
     } @else if (auth.hasRole(roles.Admin)) {
       <h1>Admins review shops.</h1>
       <p class="intro">Admin accounts cannot open a shop. <a routerLink="/admin/seller-applications">Review applications</a></p>

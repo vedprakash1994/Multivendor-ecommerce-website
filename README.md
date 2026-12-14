@@ -10,6 +10,7 @@ Marketlane is a learning project for a marketplace where customers browse indepe
 - Protected account endpoint and Angular route guard/interceptor.
 - Customer, Seller, and Admin roles with named authorization policies, an admin-only users endpoint, a Development-only admin seed, and an Angular role guard.
 - Seller onboarding: customers apply to open a shop, admins approve or reject with a reason, rejected applicants can resubmit; Angular "Open your shop" and admin review pages.
+- Seller product management with ownership checks (a seller can only see and change their own products; others get 404), hide/show instead of delete, shop names in the catalog, and two demo shops.
 - SQL Server persistence through EF Core and checked-in migrations.
 - SQL Server and RabbitMQ development containers in `compose.yaml`.
 - RabbitMQ `AccountRegistered` publisher and background consumer.
@@ -123,4 +124,4 @@ In Development, leaving `RabbitMq__Password` unset selects a logging publisher s
 
 ## Current learning-project limits
 
-User accounts are persisted in SQL Server; access tokens are short-lived JWTs held in browser memory. The API assigns the `Customer` role at registration. Seller product management, role administration, orders, payments, an outbox for reliable event publication, and refresh-token handling are future work. RabbitMQ currently demonstrates an account-registration event and consumer; it does not yet handle order fulfillment.
+User accounts are persisted in SQL Server; access tokens are short-lived JWTs held in browser memory. The API assigns the `Customer` role at registration. Role administration, cart, orders, payments, an outbox for reliable event publication, and refresh-token handling are future work. RabbitMQ currently demonstrates an account-registration event and consumer; it does not yet handle order fulfillment.

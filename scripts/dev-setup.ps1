@@ -354,7 +354,9 @@ try {
 
         # Reject and resubmit flow with a second customer
         $secondEmail = "smoketest-$([guid]::NewGuid().ToString('N').Substring(0, 8))@marketlane.local"
-        $second = Get-Status 'POST' "$base/api/auth/register" @{} (@{ email = $secondEmail; password = (New-StrongPassword) } | ConvertTo-Json)
+        $secondPassword = New-StrongPassword
+        $secondSellerAuth = $null
+        $second = Get-Status 'POST' "$base/api/auth/register" @{} (@{ email = $secondEmail; password = $secondPassword } | ConvertTo-Json)
         if ($second.Code -eq 201) {
             $secondAuth = @{ Authorization = "Bearer $(($second.Content | ConvertFrom-Json).accessToken)" }
             $duplicate = Get-Status 'POST' "$base/api/sellers/applications" $secondAuth (@{ shopName = $shopName.ToUpperInvariant(); description = '' } | ConvertTo-Json)
@@ -373,6 +375,68 @@ try {
                 $resubmit = Get-Status 'POST' "$base/api/sellers/applications" $secondAuth (@{ shopName = "Second Smoke Shop $suffix"; description = 'Handmade ceramics.' } | ConvertTo-Json)
                 $resubmitStatus = ''; if ($resubmit.Code -eq 201) { $resubmitStatus = ($resubmit.Content | ConvertFrom-Json).status }
                 Write-Result 'Seller: rejected applicant can resubmit' ($resubmitStatus -eq 'Pending') "HTTP $($resubmit.Code), status '$resubmitStatus'"
+
+                # Approve the second shop too, so we have two sellers for ownership tests.
+                $null = Get-Status 'POST' "$base/api/admin/seller-applications/$secondId/approve" $adminAuth '{}'
+                $secondLogin = Get-Status 'POST' "$base/api/auth/login" @{} (@{ email = $secondEmail; password = $secondPassword } | ConvertTo-Json)
+                if ($secondLogin.Code -eq 200) { $secondSellerAuth = @{ Authorization = "Bearer $(($secondLogin.Content | ConvertFrom-Json).accessToken)" } }
+            }
+        }
+
+        # Seller product management and ownership (Step 3)
+        if ($relogin -and $relogin.Code -eq 200) {
+            $sellerAuth = @{ Authorization = "Bearer $(($relogin.Content | ConvertFrom-Json).accessToken)" }
+            $productsUrl = "$base/api/seller/products"
+
+            $empty = Get-Status 'GET' $productsUrl $sellerAuth $null
+            Write-Result 'Products: new seller starts with none' (($empty.Code -eq 200) -and ($empty.Content.Trim() -eq '[]')) "HTTP $($empty.Code)"
+
+            $asCustomer = Get-Status 'GET' $productsUrl $customerAuth $null
+            Write-Result 'Products: customer token cannot use seller API' ($asCustomer.Code -eq 403) "HTTP $($asCustomer.Code) (expected 403)"
+
+            $zeroPrice = Get-Status 'POST' $productsUrl $sellerAuth (@{ name = 'Bad price'; description = ''; price = 0; stockQuantity = 1 } | ConvertTo-Json)
+            Write-Result 'Products: price 0 rejected' ($zeroPrice.Code -eq 400) "HTTP $($zeroPrice.Code) (expected 400)"
+
+            $threeDecimals = Get-Status 'POST' $productsUrl $sellerAuth '{"name":"Bad decimals","description":"","price":1.999,"stockQuantity":1}'
+            Write-Result 'Products: 3 decimal places rejected' ($threeDecimals.Code -eq 400) "HTTP $($threeDecimals.Code) (expected 400)"
+
+            $productName = "Smoke Product $suffix"
+            $create = Get-Status 'POST' $productsUrl $sellerAuth "{`"name`":`"$productName`",`"description`":`"Made by the smoke test.`",`"price`":12.50,`"stockQuantity`":5}"
+            $productId = $null; if ($create.Code -eq 201) { $productId = ($create.Content | ConvertFrom-Json).id }
+            Write-Result 'Products: seller creates a product' ($create.Code -eq 201) "HTTP $($create.Code)"
+
+            $catalog = Get-Status 'GET' "$base/api/products" @{} $null
+            $inCatalog = $catalog.Content -match [regex]::Escape($productName) -and $catalog.Content -match [regex]::Escape($shopName)
+            Write-Result 'Products: visible in public catalog with shop name' $inCatalog "HTTP $($catalog.Code)"
+
+            if ($productId) {
+                $update = Get-Status 'PUT' "$productsUrl/$productId" $sellerAuth "{`"name`":`"$productName`",`"description`":`"Updated.`",`"price`":15.75,`"stockQuantity`":3}"
+                $updatedPrice = $null; if ($update.Code -eq 200) { $updatedPrice = ($update.Content | ConvertFrom-Json).price }
+                Write-Result 'Products: seller updates own product' (($update.Code -eq 200) -and ($updatedPrice -eq 15.75)) "HTTP $($update.Code), price $updatedPrice"
+
+                if ($secondSellerAuth) {
+                    $otherGet = Get-Status 'GET' "$productsUrl/$productId" $secondSellerAuth $null
+                    Write-Result "Ownership: other seller cannot read it" ($otherGet.Code -eq 404) "HTTP $($otherGet.Code) (expected 404)"
+                    $otherPut = Get-Status 'PUT' "$productsUrl/$productId" $secondSellerAuth "{`"name`":`"Hijacked`",`"description`":`"`",`"price`":1,`"stockQuantity`":0}"
+                    Write-Result "Ownership: other seller cannot edit it" ($otherPut.Code -eq 404) "HTTP $($otherPut.Code) (expected 404)"
+                    $otherHide = Get-Status 'POST' "$productsUrl/$productId/deactivate" $secondSellerAuth '{}'
+                    Write-Result "Ownership: other seller cannot hide it" ($otherHide.Code -eq 404) "HTTP $($otherHide.Code) (expected 404)"
+                    $otherList = Get-Status 'GET' $productsUrl $secondSellerAuth $null
+                    Write-Result "Ownership: not in other seller's list" (($otherList.Code -eq 200) -and ($otherList.Content -notmatch [regex]::Escape($productName))) "HTTP $($otherList.Code)"
+                } else {
+                    Write-Result 'Ownership: second seller available' $false 'could not create a second seller for the test'
+                }
+
+                $demoEdit = Get-Status 'PUT' "$productsUrl/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1" $sellerAuth "{`"name`":`"Hijacked`",`"description`":`"`",`"price`":1,`"stockQuantity`":0}"
+                Write-Result "Ownership: cannot edit a demo shop's product" ($demoEdit.Code -eq 404) "HTTP $($demoEdit.Code) (expected 404)"
+
+                $hide = Get-Status 'POST' "$productsUrl/$productId/deactivate" $sellerAuth '{}'
+                $catalogAfterHide = Get-Status 'GET' "$base/api/products" @{} $null
+                Write-Result 'Products: hidden product leaves the catalog' (($hide.Code -eq 200) -and ($catalogAfterHide.Content -notmatch [regex]::Escape($productName))) "HTTP $($hide.Code)"
+
+                $show = Get-Status 'POST' "$productsUrl/$productId/activate" $sellerAuth '{}'
+                $isActive = $false; if ($show.Code -eq 200) { $isActive = ($show.Content | ConvertFrom-Json).isActive }
+                Write-Result 'Products: seller can show it again' (($show.Code -eq 200) -and $isActive) "HTTP $($show.Code)"
             }
         }
     }

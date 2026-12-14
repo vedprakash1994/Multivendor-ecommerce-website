@@ -9,7 +9,7 @@
       @if (currentUser.role === 'Admin') {
         <a class="shop-link" routerLink="/admin/seller-applications">Review seller applications <span aria-hidden="true">→</span></a>
       } @else {
-        <a class="shop-link" routerLink="/become-seller">{{ currentUser.role === 'Seller' ? 'My shop' : 'Open your shop' }} <span aria-hidden="true">→</span></a>
+        <a class="shop-link" [routerLink]="currentUser.role === 'Seller' ? '/seller/products' : '/become-seller'">{{ currentUser.role === 'Seller' ? 'Manage my products' : 'Open your shop' }} <span aria-hidden="true">→</span></a>
       }
       <a class="shop-link" routerLink="/">Back to the marketplace <span aria-hidden="true">→</span></a>
     } @else {

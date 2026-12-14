@@ -1,0 +1,72 @@
+<main class="page">
+  <header>
+    <a class="brand" routerLink="/">Marketlane</a>
+    <nav><a routerLink="/">Shop</a><a routerLink="/account">My account</a></nav>
+  </header>
+
+  <section class="heading">
+    <div>
+      <p class="eyebrow">SELLER · MY PRODUCTS</p>
+      <h1>Your shop</h1>
+      @if (products(); as list) { <p class="summary">{{ list.length }} products · {{ activeCount() }} visible in the marketplace</p> }
+    </div>
+    @if (editing() === null) { <button type="button" class="primary" (click)="startAdd()">+ Add product</button> }
+  </section>
+
+  @if (errorMessage()) { <div class="form-error" role="alert">{{ errorMessage() }}</div> }
+
+  @if (editing() !== null) {
+    <form class="editor" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2>{{ editing() === 'new' ? 'Add a product' : 'Edit product' }}</h2>
+
+      <label for="product-name">Name</label>
+      <input id="product-name" formControlName="name" [maxlength]="limits.nameMax" />
+      @if (form.controls.name.touched && form.controls.name.invalid) { <span class="field-error">Enter a name of {{ limits.nameMin }}–{{ limits.nameMax }} characters.</span> }
+
+      <label for="product-description">Description <span class="optional">(optional)</span></label>
+      <textarea id="product-description" rows="4" formControlName="description" [maxlength]="limits.descriptionMax"></textarea>
+
+      <div class="row">
+        <div>
+          <label for="product-price">Price</label>
+          <input id="product-price" inputmode="decimal" formControlName="price" placeholder="0.00" />
+          @if (form.controls.price.touched && form.controls.price.invalid) { <span class="field-error">Enter a price between 0.01 and 1,000,000 with at most 2 decimals.</span> }
+        </div>
+        <div>
+          <label for="product-stock">Stock</label>
+          <input id="product-stock" inputmode="numeric" formControlName="stockQuantity" />
+          @if (form.controls.stockQuantity.touched && form.controls.stockQuantity.invalid) { <span class="field-error">Enter a whole number from 0 to {{ limits.stockMax }}.</span> }
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save product' }}</button>
+        <button type="button" class="ghost" (click)="cancel()">Cancel</button>
+      </div>
+    </form>
+  }
+
+  @if (products() === undefined) {
+    <p class="empty">Loading…</p>
+  } @else if (products()!.length === 0 && editing() === null) {
+    <div class="empty-card"><p>No products yet.</p><button type="button" class="primary" (click)="startAdd()">Add your first product</button></div>
+  } @else {
+    <table>
+      <thead><tr><th>Product</th><th class="num">Price</th><th class="num">Stock</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        @for (product of products(); track product.id) {
+          <tr [class.inactive]="!product.isActive">
+            <td><strong>{{ product.name }}</strong>@if (product.description) { <span class="description">{{ product.description }}</span> }</td>
+            <td class="num">{{ product.price | currency }}</td>
+            <td class="num" [class.low]="product.stockQuantity === 0">{{ product.stockQuantity }}</td>
+            <td><span class="status" [class.live]="product.isActive">{{ product.isActive ? 'Visible' : 'Hidden' }}</span></td>
+            <td class="actions">
+              <button type="button" class="ghost" (click)="startEdit(product)">Edit</button>
+              <button type="button" class="ghost" [disabled]="busyId() === product.id" (click)="toggleActive(product)">{{ product.isActive ? 'Hide' : 'Show' }}</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</main>
