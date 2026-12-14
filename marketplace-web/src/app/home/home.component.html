@@ -33,20 +33,54 @@
       <div><p class="eyebrow">THE MARKETPLACE</p><h2>Worth discovering</h2></div>
       <p>Thoughtful goods from independent sellers.</p>
     </div>
-    <label class="search-box"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search products</span><input type="search" [formControl]="search" placeholder="Search the collection" /></label>
-    @if (products().length) {
-      <div class="grid">
-        @for (product of products(); track product.id; let index = $index) {
-          <article class="card">
-            <div class="product-art" [class.warm-art]="index % 2 === 1"><span aria-hidden="true">✳</span></div>
-            <div class="card-info"><div><p class="seller-label">{{ product.shopName }}</p><h3>{{ product.name }}</h3></div>
-              <div class="price-row"><strong>{{ product.price | currency }}</strong><span>{{ product.stockQuantity }} available</span></div>
+    <form class="filters" [formGroup]="filters" aria-label="Filter products">
+      <label class="search-box"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search products or shops</span><input type="search" formControlName="search" maxlength="100" placeholder="Search products or shops" /></label>
+      <label class="field"><span>Category</span>
+        <select formControlName="categoryId">
+          <option value="">All categories</option>
+          @for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }} ({{ category.productCount }})</option> }
+        </select>
+      </label>
+      <label class="field price"><span>Min price</span><input inputmode="decimal" formControlName="minPrice" placeholder="0" /></label>
+      <label class="field price"><span>Max price</span><input inputmode="decimal" formControlName="maxPrice" placeholder="Any" /></label>
+      <label class="field"><span>Sort by</span>
+        <select formControlName="sort">@for (option of sortOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select>
+      </label>
+      <label class="check"><input type="checkbox" formControlName="inStock" /> In stock only</label>
+    </form>
+
+    @if (state(); as current) {
+      @if (current.status === 'loading') {
+        <div class="empty-state"><span>✳</span><p>Finding good things…</p></div>
+      } @else if (current.status === 'error') {
+        <div class="empty-state" role="alert"><span>!</span><p>The catalog could not be loaded. Check your filters and try again.</p></div>
+      } @else if (current.status === 'ready') {
+          <div class="results-bar">
+            <p>{{ current.result.totalCount }} {{ current.result.totalCount === 1 ? 'product' : 'products' }}</p>
+            @if (hasFilters()) { <button type="button" class="link-button" (click)="clearFilters()">Clear filters</button> }
+          </div>
+          @if (current.result.items.length) {
+            <div class="grid">
+              @for (product of current.result.items; track product.id; let index = $index) {
+                <article class="card">
+                  <div class="product-art" [class.warm-art]="index % 2 === 1"><span aria-hidden="true">✳</span><span class="category-tag">{{ product.categoryName }}</span></div>
+                  <div class="card-info"><div><p class="seller-label">{{ product.shopName }}</p><h3>{{ product.name }}</h3></div>
+                    <div class="price-row"><strong>{{ product.price | currency }}</strong><span>{{ product.stockQuantity > 0 ? product.stockQuantity + ' available' : 'Sold out' }}</span></div>
+                  </div>
+                </article>
+              }
             </div>
-          </article>
-        }
-      </div>
-    } @else {
-      <div class="empty-state"><span>✳</span><p>The shelves are getting ready. Check back soon.</p></div>
+            @if (current.result.totalPages > 1) {
+              <nav class="pager" aria-label="Pages">
+                <button type="button" [disabled]="current.result.page <= 1" (click)="goToPage(current.result.page - 1)">← Previous</button>
+                <span>Page {{ current.result.page }} of {{ current.result.totalPages }}</span>
+                <button type="button" [disabled]="current.result.page >= current.result.totalPages" (click)="goToPage(current.result.page + 1)">Next →</button>
+              </nav>
+            }
+          } @else {
+            <div class="empty-state"><span>✳</span><p>Nothing matches these filters yet.</p></div>
+          }
+      }
     }
   </section>
 

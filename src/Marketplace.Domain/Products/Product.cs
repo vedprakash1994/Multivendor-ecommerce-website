@@ -16,11 +16,13 @@ public sealed class Product
     private Product() { }
     public Guid Id { get; private set; }
     public Guid SellerId { get; private set; }
+    public Guid CategoryId { get; private set; }
     public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public decimal Price { get; private set; }
     public int StockQuantity { get; private set; }
     public bool IsActive { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>
     /// Concurrency token (SQL Server rowversion). If two requests change the same
@@ -29,16 +31,17 @@ public sealed class Product
     /// </summary>
     public byte[] RowVersion { get; private set; } = [];
 
-    public static Product Create(Guid sellerId, string name, string description, decimal price, int stockQuantity)
+    public static Product Create(Guid sellerId, Guid categoryId, string name, string description, decimal price, int stockQuantity)
     {
         if (sellerId == Guid.Empty) throw new ArgumentException("A seller is required.", nameof(sellerId));
-        var product = new Product { Id = Guid.NewGuid(), SellerId = sellerId, IsActive = true };
-        product.UpdateDetails(name, description, price, stockQuantity);
+        var product = new Product { Id = Guid.NewGuid(), SellerId = sellerId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
+        product.UpdateDetails(categoryId, name, description, price, stockQuantity);
         return product;
     }
 
-    public void UpdateDetails(string name, string description, decimal price, int stockQuantity)
+    public void UpdateDetails(Guid categoryId, string name, string description, decimal price, int stockQuantity)
     {
+        if (categoryId == Guid.Empty) throw new ArgumentException("A category is required.", nameof(categoryId));
         var trimmedName = name?.Trim() ?? string.Empty;
         if (trimmedName.Length is < NameMinLength or > NameMaxLength)
             throw new ArgumentException($"The product name must be {NameMinLength}-{NameMaxLength} characters.", nameof(name));
@@ -49,6 +52,7 @@ public sealed class Product
         if (stockQuantity is < 0 or > MaxStock)
             throw new ArgumentOutOfRangeException(nameof(stockQuantity), $"Stock must be between 0 and {MaxStock}.");
 
+        CategoryId = categoryId;
         Name = trimmedName;
         Description = trimmedDescription;
         Price = price;

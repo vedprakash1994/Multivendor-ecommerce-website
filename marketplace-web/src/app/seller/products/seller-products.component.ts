@@ -1,9 +1,11 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
+import { CategoryService } from '../../catalog/category.service';
 import { ProductLimits, SellerProduct } from '../seller-product.models';
 import { SellerProductsService } from '../seller-products.service';
 
@@ -22,6 +24,7 @@ export class SellerProductsComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   readonly auth = inject(AuthService);
   readonly limits = ProductLimits;
+  readonly categories = toSignal(inject(CategoryService).list().pipe(catchError(() => of([]))), { initialValue: [] });
 
   readonly products = signal<SellerProduct[] | undefined>(undefined);
   /** null = form closed, 'new' = adding, otherwise the id being edited. */
@@ -29,9 +32,12 @@ export class SellerProductsComponent implements OnInit {
   readonly saving = signal(false);
   readonly busyId = signal<string | null>(null);
   readonly errorMessage = signal('');
+  categoryName(id: string): string { return this.categories().find(category => category.id === id)?.name ?? ''; }
+
   readonly activeCount = computed(() => this.products()?.filter(product => product.isActive).length ?? 0);
 
   readonly form = this.formBuilder.nonNullable.group({
+    categoryId: ['', [Validators.required]],
     name: ['', [Validators.required, Validators.minLength(ProductLimits.nameMin), Validators.maxLength(ProductLimits.nameMax)]],
     description: ['', [Validators.maxLength(ProductLimits.descriptionMax)]],
     price: ['', [Validators.required, Validators.pattern(pricePattern), Validators.min(ProductLimits.priceMin), Validators.max(ProductLimits.priceMax)]],
@@ -49,13 +55,13 @@ export class SellerProductsComponent implements OnInit {
 
   startAdd(): void {
     this.errorMessage.set('');
-    this.form.reset({ name: '', description: '', price: '', stockQuantity: '0' });
+    this.form.reset({ categoryId: '', name: '', description: '', price: '', stockQuantity: '0' });
     this.editing.set('new');
   }
 
   startEdit(product: SellerProduct): void {
     this.errorMessage.set('');
-    this.form.reset({ name: product.name, description: product.description, price: product.price.toFixed(2), stockQuantity: String(product.stockQuantity) });
+    this.form.reset({ categoryId: product.categoryId, name: product.name, description: product.description, price: product.price.toFixed(2), stockQuantity: String(product.stockQuantity) });
     this.editing.set(product.id);
   }
 
@@ -65,7 +71,7 @@ export class SellerProductsComponent implements OnInit {
     this.errorMessage.set('');
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     const value = this.form.getRawValue();
-    const request = { name: value.name.trim(), description: value.description.trim(), price: Number(value.price), stockQuantity: Number(value.stockQuantity) };
+    const request = { categoryId: value.categoryId, name: value.name.trim(), description: value.description.trim(), price: Number(value.price), stockQuantity: Number(value.stockQuantity) };
     const id = this.editing();
     const call = id === 'new' || id === null ? this.service.create(request) : this.service.update(id, request);
 

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Marketplace.Api.Controllers;
 
 public sealed record SellerProductRequest(
+    Guid CategoryId,
     [Required, StringLength(Product.NameMaxLength, MinimumLength = Product.NameMinLength)] string Name,
     [StringLength(Product.DescriptionMaxLength)] string? Description,
     [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)] decimal Price,
@@ -68,5 +69,5 @@ public sealed class SellerProductsController(SellerProductService service) : Con
     }
 
     private static SellerProductInput ToInput(SellerProductRequest request) =>
-        new(request.Name, request.Description, request.Price, request.StockQuantity);
+        new(request.CategoryId, request.Name, request.Description, request.Price, request.StockQuantity);
 }

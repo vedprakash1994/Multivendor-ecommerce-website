@@ -13,5 +13,6 @@ Read these guides in order. Each explains **what** a concept is, **why** this pr
 9. [Roles and authorization policies](08-roles-and-authorization.md)
 10. [Seller onboarding](09-seller-onboarding.md)
 11. [Seller products and ownership checks](10-seller-products.md)
+12. [Categories, search, filters and paging](11-catalog-search.md)
 
 When a feature changes, update its guide and this index in the same change. The root README describes what currently works; future items are marked so they are not mistaken for implemented features.

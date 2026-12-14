@@ -273,7 +273,7 @@ try {
         $products = Get-Status 'GET' "$base/api/products" @{} $null
     }
     $productCount = 0
-    if ($products.Code -eq 200) { $productCount = @($products.Content | ConvertFrom-Json | ForEach-Object { $_ }).Count }
+    if ($products.Code -eq 200) { $productCount = ($products.Content | ConvertFrom-Json).totalCount }
     Write-Result 'GET /api/products' ($products.Code -eq 200) "HTTP $($products.Code), $productCount products"
     if ($products.Code -ne 200) { throw 'API did not start (see .local-setup\api-out.txt).' }
 
@@ -394,30 +394,30 @@ try {
             $asCustomer = Get-Status 'GET' $productsUrl $customerAuth $null
             Write-Result 'Products: customer token cannot use seller API' ($asCustomer.Code -eq 403) "HTTP $($asCustomer.Code) (expected 403)"
 
-            $zeroPrice = Get-Status 'POST' $productsUrl $sellerAuth (@{ name = 'Bad price'; description = ''; price = 0; stockQuantity = 1 } | ConvertTo-Json)
+            $zeroPrice = Get-Status 'POST' $productsUrl $sellerAuth (@{ categoryId = 'c0000000-0000-0000-0000-000000000002'; name = 'Bad price'; description = ''; price = 0; stockQuantity = 1 } | ConvertTo-Json)
             Write-Result 'Products: price 0 rejected' ($zeroPrice.Code -eq 400) "HTTP $($zeroPrice.Code) (expected 400)"
 
-            $threeDecimals = Get-Status 'POST' $productsUrl $sellerAuth '{"name":"Bad decimals","description":"","price":1.999,"stockQuantity":1}'
+            $threeDecimals = Get-Status 'POST' $productsUrl $sellerAuth '{"categoryId":"c0000000-0000-0000-0000-000000000002","name":"Bad decimals","description":"","price":1.999,"stockQuantity":1}'
             Write-Result 'Products: 3 decimal places rejected' ($threeDecimals.Code -eq 400) "HTTP $($threeDecimals.Code) (expected 400)"
 
             $productName = "Smoke Product $suffix"
-            $create = Get-Status 'POST' $productsUrl $sellerAuth "{`"name`":`"$productName`",`"description`":`"Made by the smoke test.`",`"price`":12.50,`"stockQuantity`":5}"
+            $create = Get-Status 'POST' $productsUrl $sellerAuth "{`"categoryId`":`"c0000000-0000-0000-0000-000000000002`",`"name`":`"$productName`",`"description`":`"Made by the smoke test.`",`"price`":12.50,`"stockQuantity`":5}"
             $productId = $null; if ($create.Code -eq 201) { $productId = ($create.Content | ConvertFrom-Json).id }
             Write-Result 'Products: seller creates a product' ($create.Code -eq 201) "HTTP $($create.Code)"
 
-            $catalog = Get-Status 'GET' "$base/api/products" @{} $null
+            $catalog = Get-Status 'GET' "$base/api/products?search=$([uri]::EscapeDataString($productName))" @{} $null
             $inCatalog = $catalog.Content -match [regex]::Escape($productName) -and $catalog.Content -match [regex]::Escape($shopName)
             Write-Result 'Products: visible in public catalog with shop name' $inCatalog "HTTP $($catalog.Code)"
 
             if ($productId) {
-                $update = Get-Status 'PUT' "$productsUrl/$productId" $sellerAuth "{`"name`":`"$productName`",`"description`":`"Updated.`",`"price`":15.75,`"stockQuantity`":3}"
+                $update = Get-Status 'PUT' "$productsUrl/$productId" $sellerAuth "{`"categoryId`":`"c0000000-0000-0000-0000-000000000002`",`"name`":`"$productName`",`"description`":`"Updated.`",`"price`":15.75,`"stockQuantity`":3}"
                 $updatedPrice = $null; if ($update.Code -eq 200) { $updatedPrice = ($update.Content | ConvertFrom-Json).price }
                 Write-Result 'Products: seller updates own product' (($update.Code -eq 200) -and ($updatedPrice -eq 15.75)) "HTTP $($update.Code), price $updatedPrice"
 
                 if ($secondSellerAuth) {
                     $otherGet = Get-Status 'GET' "$productsUrl/$productId" $secondSellerAuth $null
                     Write-Result "Ownership: other seller cannot read it" ($otherGet.Code -eq 404) "HTTP $($otherGet.Code) (expected 404)"
-                    $otherPut = Get-Status 'PUT' "$productsUrl/$productId" $secondSellerAuth "{`"name`":`"Hijacked`",`"description`":`"`",`"price`":1,`"stockQuantity`":0}"
+                    $otherPut = Get-Status 'PUT' "$productsUrl/$productId" $secondSellerAuth "{`"categoryId`":`"c0000000-0000-0000-0000-000000000002`",`"name`":`"Hijacked`",`"description`":`"`",`"price`":1,`"stockQuantity`":0}"
                     Write-Result "Ownership: other seller cannot edit it" ($otherPut.Code -eq 404) "HTTP $($otherPut.Code) (expected 404)"
                     $otherHide = Get-Status 'POST' "$productsUrl/$productId/deactivate" $secondSellerAuth '{}'
                     Write-Result "Ownership: other seller cannot hide it" ($otherHide.Code -eq 404) "HTTP $($otherHide.Code) (expected 404)"
@@ -427,19 +427,71 @@ try {
                     Write-Result 'Ownership: second seller available' $false 'could not create a second seller for the test'
                 }
 
-                $demoEdit = Get-Status 'PUT' "$productsUrl/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1" $sellerAuth "{`"name`":`"Hijacked`",`"description`":`"`",`"price`":1,`"stockQuantity`":0}"
+                $demoEdit = Get-Status 'PUT' "$productsUrl/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1" $sellerAuth "{`"categoryId`":`"c0000000-0000-0000-0000-000000000002`",`"name`":`"Hijacked`",`"description`":`"`",`"price`":1,`"stockQuantity`":0}"
                 Write-Result "Ownership: cannot edit a demo shop's product" ($demoEdit.Code -eq 404) "HTTP $($demoEdit.Code) (expected 404)"
 
                 $hide = Get-Status 'POST' "$productsUrl/$productId/deactivate" $sellerAuth '{}'
-                $catalogAfterHide = Get-Status 'GET' "$base/api/products" @{} $null
+                $catalogAfterHide = Get-Status 'GET' "$base/api/products?search=$([uri]::EscapeDataString($productName))" @{} $null
                 Write-Result 'Products: hidden product leaves the catalog' (($hide.Code -eq 200) -and ($catalogAfterHide.Content -notmatch [regex]::Escape($productName))) "HTTP $($hide.Code)"
 
                 $show = Get-Status 'POST' "$productsUrl/$productId/activate" $sellerAuth '{}'
                 $isActive = $false; if ($show.Code -eq 200) { $isActive = ($show.Content | ConvertFrom-Json).isActive }
                 Write-Result 'Products: seller can show it again' (($show.Code -eq 200) -and $isActive) "HTTP $($show.Code)"
+
+                $noCategory = Get-Status 'POST' $productsUrl $sellerAuth '{"name":"No category","description":"","price":5,"stockQuantity":1}'
+                Write-Result 'Products: category is required' ($noCategory.Code -eq 400) "HTTP $($noCategory.Code) (expected 400)"
+                $badCategory = Get-Status 'POST' $productsUrl $sellerAuth '{"categoryId":"99999999-9999-9999-9999-999999999999","name":"Bad category","description":"","price":5,"stockQuantity":1}'
+                Write-Result 'Products: unknown category rejected' ($badCategory.Code -eq 400) "HTTP $($badCategory.Code) (expected 400)"
             }
         }
     }
+
+    # Catalog search, filters, sorting and paging (Step 4)
+    $coffee = 'c0000000-0000-0000-0000-000000000001'
+    $categoriesResponse = Get-Status 'GET' "$base/api/categories" @{} $null
+    $categoryList = @(); if ($categoriesResponse.Code -eq 200) { $categoryList = @($categoriesResponse.Content | ConvertFrom-Json | ForEach-Object { $_ }) }
+    $coffeeCount = ($categoryList | Where-Object { $_.id -eq $coffee }).productCount
+    Write-Result 'Catalog: categories with counts' (($categoryList.Count -ge 8) -and ($coffeeCount -ge 1)) "HTTP $($categoriesResponse.Code), $($categoryList.Count) categories, Coffee & Tea has $coffeeCount"
+
+    function Get-Catalog([string]$QueryString) {
+        $response = Get-Status 'GET' "$base/api/products?$QueryString" @{} $null
+        if ($response.Code -ne 200) { return $null }
+        return $response.Content | ConvertFrom-Json
+    }
+
+    $byName = Get-Catalog 'search=ceramic'
+    $names = @($byName.items | ForEach-Object { $_.name })
+    Write-Result 'Catalog: search by product name' (($names -contains 'Demo ceramic mug') -and ($names -notcontains 'Demo coffee beans')) "found: $($names -join ', ')"
+
+    $byShop = Get-Catalog 'search=Northside'
+    Write-Result 'Catalog: search by shop name' (@($byShop.items | ForEach-Object { $_.name }) -contains 'Demo coffee beans') "$($byShop.totalCount) result(s)"
+
+    $byCategory = Get-Catalog "categoryId=$coffee&pageSize=48"
+    $wrongCategory = @($byCategory.items | Where-Object { $_.categoryId -ne $coffee }).Count
+    Write-Result 'Catalog: category filter' (($byCategory.totalCount -ge 1) -and ($wrongCategory -eq 0)) "$($byCategory.totalCount) in Coffee & Tea, $wrongCategory outside"
+
+    $minPriced = Get-Catalog 'minPrice=16&pageSize=48'
+    $tooCheap = @($minPriced.items | Where-Object { $_.price -lt 16 }).Count
+    Write-Result 'Catalog: minimum price filter' (($minPriced.totalCount -ge 1) -and ($tooCheap -eq 0)) "$($minPriced.totalCount) at 16 or more, $tooCheap below"
+
+    $sorted = Get-Catalog 'sort=price_desc&pageSize=48'
+    $prices = @($sorted.items | ForEach-Object { [decimal]$_.price })
+    $isSorted = $true; for ($i = 1; $i -lt $prices.Count; $i++) { if ($prices[$i] -gt $prices[$i - 1]) { $isSorted = $false } }
+    Write-Result 'Catalog: sort by price high to low' ($isSorted -and $prices.Count -ge 2) "$($prices.Count) prices checked"
+
+    $page1 = Get-Catalog 'pageSize=1&page=1'
+    $page2 = Get-Catalog 'pageSize=1&page=2'
+    $pagingOk = $page1 -and $page2 -and ($page1.items.Count -eq 1) -and ($page2.items.Count -eq 1) -and ($page1.items[0].id -ne $page2.items[0].id) -and ($page1.totalPages -ge 2)
+    Write-Result 'Catalog: paging returns different pages' $pagingOk "totalPages $($page1.totalPages)"
+
+    $tooBig = Get-Status 'GET' "$base/api/products?pageSize=500" @{} $null
+    Write-Result 'Catalog: pageSize over 48 rejected' ($tooBig.Code -eq 400) "HTTP $($tooBig.Code) (expected 400)"
+    $badRange = Get-Status 'GET' "$base/api/products?minPrice=50&maxPrice=10" @{} $null
+    Write-Result 'Catalog: minPrice above maxPrice rejected' ($badRange.Code -eq 400) "HTTP $($badRange.Code) (expected 400)"
+    $badSort = Get-Status 'GET' "$base/api/products?sort=drop_table" @{} $null
+    Write-Result 'Catalog: unknown sort rejected' ($badSort.Code -eq 400) "HTTP $($badSort.Code) (expected 400)"
+    $injection = Get-Catalog "search=$([uri]::EscapeDataString("' OR 1=1 --"))"
+    Write-Result 'Catalog: SQL injection text is just a search' (($null -ne $injection) -and ($injection.totalCount -eq 0)) "$($injection.totalCount) results"
 }
 catch {
     Write-Result 'Setup' $false $_.Exception.Message

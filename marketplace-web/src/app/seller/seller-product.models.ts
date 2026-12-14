@@ -1,5 +1,6 @@
 export interface SellerProduct {
   id: string;
+  categoryId: string;
   name: string;
   description: string;
   price: number;
@@ -8,6 +9,7 @@ export interface SellerProduct {
 }
 
 export interface SellerProductRequest {
+  categoryId: string;
   name: string;
   description: string;
   price: number;

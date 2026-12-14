@@ -1,4 +1,5 @@
 using Marketplace.Application.Persistence;
+using Marketplace.Domain.Categories;
 using Marketplace.Domain.Products;
 using Marketplace.Domain.Sellers;
 using Marketplace.Domain.Users;
@@ -11,6 +12,7 @@ public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> 
     public DbSet<Product> Products => Set<Product>();
     public DbSet<MarketplaceUser> Users => Set<MarketplaceUser>();
     public DbSet<Seller> Sellers => Set<Seller>();
+    public DbSet<Category> Categories => Set<Category>();
 
     Task IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken) => SaveChangesAsync(cancellationToken);
 
@@ -23,12 +25,36 @@ public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> 
             entity.Property(product => product.Description).HasMaxLength(Product.DescriptionMaxLength).IsRequired();
             entity.Property(product => product.Price).HasPrecision(18, 2);
             entity.Property(product => product.RowVersion).IsRowVersion();
+            // Existing rows get "Other"; new products always set their category.
+            entity.Property(product => product.CategoryId).HasDefaultValue(DemoData.OtherCategoryId);
+            entity.Property(product => product.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
             entity.HasIndex(product => new { product.IsActive, product.Name });
+            entity.HasIndex(product => new { product.IsActive, product.CategoryId });   // category filter
+            entity.HasIndex(product => new { product.IsActive, product.Price });        // price filter and sort
             entity.HasIndex(product => product.SellerId);
             entity.HasOne<Seller>().WithMany().HasForeignKey(product => product.SellerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Category>().WithMany().HasForeignKey(product => product.CategoryId).OnDelete(DeleteBehavior.Restrict);
             entity.HasData(
-                new { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), SellerId = DemoData.RoasteryShopId, Name = "Demo coffee beans", Description = "Medium roast, whole beans, 250 g.", Price = 14.50m, StockQuantity = 25, IsActive = true },
-                new { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"), SellerId = DemoData.ClayShopId, Name = "Demo ceramic mug", Description = "Hand-thrown stoneware mug, 350 ml.", Price = 18m, StockQuantity = 12, IsActive = true });
+                new { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), SellerId = DemoData.RoasteryShopId, CategoryId = DemoData.CoffeeCategoryId, CreatedAt = DemoData.SeededAt, Name = "Demo coffee beans", Description = "Medium roast, whole beans, 250 g.", Price = 14.50m, StockQuantity = 25, IsActive = true },
+                new { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"), SellerId = DemoData.ClayShopId, CategoryId = DemoData.CeramicsCategoryId, CreatedAt = DemoData.SeededAt, Name = "Demo ceramic mug", Description = "Hand-thrown stoneware mug, 350 ml.", Price = 18m, StockQuantity = 12, IsActive = true });
+        });
+
+        modelBuilder.Entity<Category>(entity =>
+        {
+            entity.HasKey(category => category.Id);
+            entity.Property(category => category.Name).HasMaxLength(Category.NameMaxLength).IsRequired();
+            entity.Property(category => category.Slug).HasMaxLength(Category.SlugMaxLength).IsRequired();
+            entity.HasIndex(category => category.Slug).IsUnique();
+            entity.HasIndex(category => category.Name).IsUnique();
+            entity.HasData(
+                new { Id = DemoData.CoffeeCategoryId, Name = "Coffee & Tea", Slug = "coffee-and-tea", SortOrder = 1 },
+                new { Id = DemoData.CeramicsCategoryId, Name = "Ceramics", Slug = "ceramics", SortOrder = 2 },
+                new { Id = Guid.Parse("c0000000-0000-0000-0000-000000000003"), Name = "Home & Living", Slug = "home-and-living", SortOrder = 3 },
+                new { Id = Guid.Parse("c0000000-0000-0000-0000-000000000004"), Name = "Jewellery", Slug = "jewellery", SortOrder = 4 },
+                new { Id = Guid.Parse("c0000000-0000-0000-0000-000000000005"), Name = "Clothing", Slug = "clothing", SortOrder = 5 },
+                new { Id = Guid.Parse("c0000000-0000-0000-0000-000000000006"), Name = "Art & Prints", Slug = "art-and-prints", SortOrder = 6 },
+                new { Id = Guid.Parse("c0000000-0000-0000-0000-000000000007"), Name = "Food & Pantry", Slug = "food-and-pantry", SortOrder = 7 },
+                new { Id = DemoData.OtherCategoryId, Name = "Other", Slug = "other", SortOrder = 99 });
         });
 
         modelBuilder.Entity<MarketplaceUser>(entity =>
@@ -73,4 +99,7 @@ internal static class DemoData
     public static readonly Guid ClayUserId = Guid.Parse("44444444-4444-4444-4444-444444444444");
     public static readonly DateTimeOffset SeededAt = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
     public const string DisabledPasswordHash = "AA==";
+    public static readonly Guid CoffeeCategoryId = Guid.Parse("c0000000-0000-0000-0000-000000000001");
+    public static readonly Guid CeramicsCategoryId = Guid.Parse("c0000000-0000-0000-0000-000000000002");
+    public static readonly Guid OtherCategoryId = Guid.Parse("c0000000-0000-0000-0000-000000000008");
 }

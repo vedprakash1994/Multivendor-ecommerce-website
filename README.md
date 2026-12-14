@@ -4,13 +4,13 @@ Marketlane is a learning project for a marketplace where customers browse indepe
 
 ## Implemented
 
-- Angular marketplace page with RxJS-backed product search.
 - Separate sign-in and registration pages, each with its own component, HTML template, and SCSS.
 - ASP.NET Core JWT registration and login; password hashes are stored, never plaintext passwords.
 - Protected account endpoint and Angular route guard/interceptor.
 - Customer, Seller, and Admin roles with named authorization policies, an admin-only users endpoint, a Development-only admin seed, and an Angular role guard.
 - Seller onboarding: customers apply to open a shop, admins approve or reject with a reason, rejected applicants can resubmit; Angular "Open your shop" and admin review pages.
 - Seller product management with ownership checks (a seller can only see and change their own products; others get 404), hide/show instead of delete, shop names in the catalog, and two demo shops.
+- Product categories and server-side catalog search: text search across products and shops, category/price/stock filters, sorting, and paging (OFFSET/FETCH), with filters kept in the Angular URL.
 - SQL Server persistence through EF Core and checked-in migrations.
 - SQL Server and RabbitMQ development containers in `compose.yaml`.
 - RabbitMQ `AccountRegistered` publisher and background consumer.

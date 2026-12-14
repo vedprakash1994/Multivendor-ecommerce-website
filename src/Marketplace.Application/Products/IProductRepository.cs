@@ -1,3 +1,4 @@
+using Marketplace.Application.Products.Catalog;
 using Marketplace.Application.Products.ListProducts;
 using Marketplace.Domain.Products;
 
@@ -5,8 +6,8 @@ namespace Marketplace.Application.Products;
 
 public interface IProductRepository
 {
-    /// <summary>Public catalog: active products of approved shops, with the shop name.</summary>
-    Task<IReadOnlyList<ProductListItem>> GetCatalogAsync(CancellationToken cancellationToken);
+    /// <summary>Public catalog: active products of approved shops, filtered, sorted and paged in SQL.</summary>
+    Task<PagedResult<ProductListItem>> SearchCatalogAsync(CatalogQuery query, CancellationToken cancellationToken);
 
     /// <summary>All products of one shop, active or not (seller dashboard).</summary>
     Task<IReadOnlyList<Product>> ListBySellerAsync(Guid sellerId, CancellationToken cancellationToken);

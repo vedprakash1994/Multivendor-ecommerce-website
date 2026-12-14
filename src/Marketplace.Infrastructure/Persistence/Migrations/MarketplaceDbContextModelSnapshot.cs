@@ -16,7 +16,7 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214070811_AddSellerProducts";
+    public override string LastMigrationId => "20261214072107_AddCategories";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,11 +27,109 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+        modelBuilder.Entity("Marketplace.Domain.Categories.Category", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.HasIndex("Slug")
+                    .IsUnique();
+
+                b.ToTable("Categories");
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("c0000000-0000-0000-0000-000000000001"),
+                        Name = "Coffee & Tea",
+                        Slug = "coffee-and-tea",
+                        SortOrder = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("c0000000-0000-0000-0000-000000000002"),
+                        Name = "Ceramics",
+                        Slug = "ceramics",
+                        SortOrder = 2
+                    },
+                    new
+                    {
+                        Id = new Guid("c0000000-0000-0000-0000-000000000003"),
+                        Name = "Home & Living",
+                        Slug = "home-and-living",
+                        SortOrder = 3
+                    },
+                    new
+                    {
+                        Id = new Guid("c0000000-0000-0000-0000-000000000004"),
+                        Name = "Jewellery",
+                        Slug = "jewellery",
+                        SortOrder = 4
+                    },
+                    new
+                    {
+                        Id = new Guid("c0000000-0000-0000-0000-000000000005"),
+                        Name = "Clothing",
+                        Slug = "clothing",
+                        SortOrder = 5
+                    },
+                    new
+                    {
+                        Id = new Guid("c0000000-0000-0000-0000-000000000006"),
+                        Name = "Art & Prints",
+                        Slug = "art-and-prints",
+                        SortOrder = 6
+                    },
+                    new
+                    {
+                        Id = new Guid("c0000000-0000-0000-0000-000000000007"),
+                        Name = "Food & Pantry",
+                        Slug = "food-and-pantry",
+                        SortOrder = 7
+                    },
+                    new
+                    {
+                        Id = new Guid("c0000000-0000-0000-0000-000000000008"),
+                        Name = "Other",
+                        Slug = "other",
+                        SortOrder = 99
+                    });
+            });
+
         modelBuilder.Entity("Marketplace.Domain.Products.Product", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CategoryId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier")
+                    .HasDefaultValue(new Guid("c0000000-0000-0000-0000-000000000008"));
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetimeoffset")
+                    .HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
                 b.Property<string>("Description")
                     .IsRequired()
@@ -64,9 +162,15 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("CategoryId");
+
                 b.HasIndex("SellerId");
 
+                b.HasIndex("IsActive", "CategoryId");
+
                 b.HasIndex("IsActive", "Name");
+
+                b.HasIndex("IsActive", "Price");
 
                 b.ToTable("Products");
 
@@ -74,6 +178,8 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"),
+                        CategoryId = new Guid("c0000000-0000-0000-0000-000000000001"),
+                        CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                         Description = "Medium roast, whole beans, 250 g.",
                         IsActive = true,
                         Name = "Demo coffee beans",
@@ -84,6 +190,8 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"),
+                        CategoryId = new Guid("c0000000-0000-0000-0000-000000000002"),
+                        CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                         Description = "Hand-thrown stoneware mug, 350 ml.",
                         IsActive = true,
                         Name = "Demo ceramic mug",
@@ -212,6 +320,12 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Marketplace.Domain.Products.Product", b =>
             {
+                b.HasOne("Marketplace.Domain.Categories.Category", null)
+                    .WithMany()
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
                 b.HasOne("Marketplace.Domain.Sellers.Seller", null)
                     .WithMany()
                     .HasForeignKey("SellerId")
