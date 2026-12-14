@@ -10,3 +10,4 @@
 .user
 .local-tools/
 .local-nuget/
+.local-setup/

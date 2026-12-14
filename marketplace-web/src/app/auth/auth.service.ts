@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { AuthPayload, AuthResponse, CurrentUser } from './auth.models';
+import { Role, Roles } from './roles';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -13,6 +14,13 @@ export class AuthService {
   readonly accessToken = this.tokenState.asReadonly();
   readonly user = this.userState.asReadonly();
   readonly isAuthenticated = computed(() => this.tokenState() !== null);
+  readonly isSeller = computed(() => this.userState()?.role === Roles.Seller);
+  readonly isAdmin = computed(() => this.userState()?.role === Roles.Admin);
+
+  hasRole(...roles: Role[]): boolean {
+    const role = this.userState()?.role;
+    return role !== undefined && (roles as string[]).includes(role);
+  }
 
   register(payload: AuthPayload): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.apiUrl}/register`, payload).pipe(tap(response => this.accept(response)));

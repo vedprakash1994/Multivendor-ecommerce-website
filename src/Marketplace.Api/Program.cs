@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using Marketplace.Api.Authorization;
+using Marketplace.Api.Development;
 using Marketplace.Application.Authentication;
 using Marketplace.Application.Messaging;
 using Marketplace.Application.Products;
@@ -44,7 +46,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             RoleClaimType = "role"
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorizationBuilder().AddMarketplacePolicies();
 var databaseConnection = builder.Configuration.GetConnectionString("MarketplaceDb")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:MarketplaceDb using a secure local secret or environment variable.");
 builder.Services.AddDbContext<MarketplaceDbContext>(options => options.UseSqlServer(databaseConnection));
@@ -71,4 +73,5 @@ app.UseCors("Angular");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+await app.SeedDevelopmentAdminAsync();
 app.Run();

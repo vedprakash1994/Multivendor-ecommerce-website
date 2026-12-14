@@ -20,4 +20,10 @@ public sealed class InMemoryUserRepository : IUserRepository
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(_users.TryAdd(user.Email, user));
     }
+
+    public Task<IReadOnlyList<MarketplaceUser>> ListAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<MarketplaceUser>>(_users.Values.OrderBy(user => user.Email).ToArray());
+    }
 }

@@ -8,6 +8,7 @@ Marketlane is a learning project for a marketplace where customers browse indepe
 - Separate sign-in and registration pages, each with its own component, HTML template, and SCSS.
 - ASP.NET Core JWT registration and login; password hashes are stored, never plaintext passwords.
 - Protected account endpoint and Angular route guard/interceptor.
+- Customer, Seller, and Admin roles with named authorization policies, an admin-only users endpoint, a Development-only admin seed, and an Angular role guard.
 - SQL Server persistence through EF Core and checked-in migrations.
 - SQL Server and RabbitMQ development containers in `compose.yaml`.
 - RabbitMQ `AccountRegistered` publisher and background consumer.
@@ -21,7 +22,18 @@ See the [documentation index](docs/README.md) for requirements, architecture, co
 - Node.js 22 or newer and npm.
 - Docker Desktop running with Linux containers enabled.
 
-## Start on Windows PowerShell
+## Quick start: one-click setup (Windows)
+
+Double-click `dev-setup.cmd` in the repository root (Docker Desktop must be installed). It:
+
+1. Starts Docker Desktop if needed, creates `.env` with random local passwords if missing, and starts SQL Server and RabbitMQ (bound to 127.0.0.1; picks free ports if the defaults are taken).
+2. Updates vulnerable NuGet packages and stores the connection string and RabbitMQ settings in .NET User Secrets, so a plain `dotnet run` works without `$env:` variables.
+3. Applies EF Core migrations, builds the API and the Angular app.
+4. Starts the API and checks products, admin login, and the 200/403/401 role rules, then stops it.
+
+Results are in `.local-setup/setup-log.txt` (git-ignored). Afterwards, start the API with `dotnet run --project src/Marketplace.Api` and Angular with `npm start` in `marketplace-web`.
+
+## Start on Windows PowerShell (manual steps)
 
 ### 1. Set local container credentials
 

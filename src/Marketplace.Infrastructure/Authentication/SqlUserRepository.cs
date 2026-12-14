@@ -24,4 +24,7 @@ public sealed class SqlUserRepository(MarketplaceDbContext dbContext) : IUserRep
             return false;
         }
     }
+
+    public async Task<IReadOnlyList<MarketplaceUser>> ListAsync(CancellationToken cancellationToken) =>
+        await dbContext.Users.AsNoTracking().OrderBy(user => user.Email).ToListAsync(cancellationToken);
 }

@@ -10,5 +10,6 @@ Read these guides in order. Each explains **what** a concept is, **why** this pr
 6. [Angular pages, components, and RxJS](05-angular-and-rxjs.md)
 7. [RabbitMQ messaging](06-rabbitmq.md)
 8. [Local workflow and verification](07-local-workflow.md)
+9. [Roles and authorization policies](08-roles-and-authorization.md)
 
 When a feature changes, update its guide and this index in the same change. The root README describes what currently works; future items are marked so they are not mistaken for implemented features.

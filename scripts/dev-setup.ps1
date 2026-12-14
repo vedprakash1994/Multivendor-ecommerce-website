@@ -1,0 +1,306 @@
+# Local development setup and smoke test for Marketlane.
+# Starts Docker services, fixes vulnerable packages, applies migrations, stores local
+# secrets in .NET User Secrets, builds API + Angular, then runs role/authorization checks.
+# Writes a log to .local-setup\setup-log.txt (git-ignored). Never prints passwords.
+
+$ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$logDir = Join-Path $root '.local-setup'
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$log = Join-Path $logDir 'setup-log.txt'
+Set-Content -Path $log -Value ("Marketlane dev setup started {0}" -f (Get-Date -Format 's'))
+$apiProject = 'src/Marketplace.Api'
+$apiProcess = $null
+$failures = 0
+
+function Write-Step([string]$message) {
+    $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $message
+    Write-Host $line -ForegroundColor Cyan
+    Add-Content -Path $log -Value $line
+}
+
+function Write-Result([string]$name, [bool]$ok, [string]$detail) {
+    $status = 'FAIL'
+    if ($ok) { $status = 'PASS' } else { $script:failures++ }
+    $line = "RESULT $status | $name | $detail"
+    if ($ok) { Write-Host $line -ForegroundColor Green } else { Write-Host $line -ForegroundColor Red }
+    Add-Content -Path $log -Value $line
+}
+
+function Invoke-Logged([string]$File, [string[]]$Arguments, [switch]$Quiet) {
+    $output = & $File @Arguments 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    if (-not $Quiet) { Add-Content -Path $log -Value $output }
+    return @{ Code = $code; Output = $output }
+}
+
+function New-StrongPassword {
+    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+    $bytes = New-Object byte[] 20
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $value = -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
+    return $value + 'Aa7!'
+}
+
+function Test-PortFree([int]$Port) {
+    $listener = $null
+    try {
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
+        $listener.Start()
+        return $true
+    } catch { return $false } finally { if ($listener) { $listener.Stop() } }
+}
+
+function Get-OurContainerPort([string]$Container, [int]$ContainerPort) {
+    $mapped = Invoke-Logged docker @('port', $Container, "$ContainerPort/tcp") -Quiet
+    if ($mapped.Code -eq 0 -and $mapped.Output -match ':(\d+)') { return [int]$Matches[1] }
+    return 0
+}
+
+function Get-ForeignListeners([int]$Port) {
+    $dockerNames = @('com.docker.backend', 'wslrelay', 'vpnkit', 'docker', 'com.docker.proxy', 'dockerd')
+    $owners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+        ForEach-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName } |
+        Where-Object { $_ -and ($dockerNames -notcontains $_) } | Sort-Object -Unique)
+    return ($owners -join ', ')
+}
+
+function Test-TcpConnect([int]$Port) {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try { $task = $client.ConnectAsync('127.0.0.1', $Port); return ($task.Wait(3000) -and $client.Connected) }
+    catch { return $false } finally { $client.Dispose() }
+}
+
+function Select-HostPort([string]$EnvKey, [int]$DefaultPort, [string]$Container, [int]$ContainerPort, [hashtable]$DotEnv, [string]$EnvFile) {
+    $current = $DefaultPort
+    if ($DotEnv[$EnvKey]) { $current = [int]$DotEnv[$EnvKey] }
+    $ours = Get-OurContainerPort $Container $ContainerPort
+    $foreign = Get-ForeignListeners $current
+    if ($foreign) { Write-Step "Port $current is also used by: $foreign" }
+    if ((-not $foreign) -and ($ours -eq $current -or (Test-PortFree $current))) { return $current }
+    $port = $current + 1
+    while (-not (Test-PortFree $port)) { $port++ }
+    Write-Step "Port $current is used by another program; using $port for $Container"
+    $lines = @(Get-Content $EnvFile | Where-Object { $_ -notmatch "^\s*$EnvKey\s*=" })
+    Set-Content -Path $EnvFile -Value ($lines + "$EnvKey=$port")
+    $DotEnv[$EnvKey] = "$port"
+    return $port
+}
+
+function Get-Status([string]$Method, [string]$Url, [hashtable]$Headers, [string]$Body) {
+    try {
+        $params = @{ Uri = $Url; Method = $Method; Headers = $Headers; UseBasicParsing = $true; ContentType = 'application/json' }
+        if ($Body) { $params.Body = $Body }
+        $response = Invoke-WebRequest @params
+        return @{ Code = [int]$response.StatusCode; Content = $response.Content }
+    } catch {
+        if ($_.Exception.Response) { return @{ Code = [int]$_.Exception.Response.StatusCode; Content = '' } }
+        return @{ Code = -1; Content = $_.Exception.Message }
+    }
+}
+
+try {
+    # 1. Docker engine
+    Write-Step 'Checking Docker engine'
+    $dockerHomes = @(
+        (Join-Path $env:ProgramFiles 'Docker\Docker'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop'),
+        (Join-Path $env:LOCALAPPDATA 'Docker'))
+    foreach ($dockerHome in $dockerHomes) {
+        $bin = Join-Path $dockerHome 'resources\bin'
+        if ((Test-Path $bin) -and ($env:Path -notlike "*$bin*")) { $env:Path = "$bin;$env:Path" }
+    }
+    $docker = Invoke-Logged docker @('info', '--format', '{{.ServerVersion}}') -Quiet
+    if ($docker.Code -ne 0) {
+        $desktop = $dockerHomes | ForEach-Object { Join-Path $_ 'Docker Desktop.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $desktop) { throw 'Docker is not running and Docker Desktop was not found.' }
+        Write-Step 'Starting Docker Desktop (this can take a minute or two)'
+        Start-Process $desktop
+        $deadline = (Get-Date).AddMinutes(4)
+        do {
+            Start-Sleep -Seconds 5
+            $docker = Invoke-Logged docker @('info', '--format', '{{.ServerVersion}}') -Quiet
+        } while ($docker.Code -ne 0 -and (Get-Date) -lt $deadline)
+        if ($docker.Code -ne 0) { throw 'Docker engine did not start within 4 minutes.' }
+    }
+    Write-Result 'Docker engine' $true ("version " + $docker.Output.Trim())
+
+    # 2. .env file with local container passwords
+    $envFile = Join-Path $root '.env'
+    if (-not (Test-Path $envFile)) {
+        Write-Step 'No .env found: creating one with new random local passwords'
+        Set-Content -Path $envFile -Value @(
+            "MSSQL_SA_PASSWORD=$(New-StrongPassword)",
+            'RABBITMQ_USER=marketlane',
+            "RABBITMQ_PASSWORD=$(New-StrongPassword)")
+    }
+    $dotenv = @{}
+    foreach ($line in Get-Content $envFile) {
+        if ($line -match '^\s*([^#=\s]+)\s*=\s*(.*)$') { $dotenv[$Matches[1]] = $Matches[2].Trim().Trim('"') }
+    }
+    $sqlPassword = $dotenv['MSSQL_SA_PASSWORD']
+    $rabbitUser = $dotenv['RABBITMQ_USER']; if (-not $rabbitUser) { $rabbitUser = 'marketlane' }
+    $rabbitPassword = $dotenv['RABBITMQ_PASSWORD']
+    if (-not $sqlPassword -or -not $rabbitPassword) { throw '.env must define MSSQL_SA_PASSWORD and RABBITMQ_PASSWORD.' }
+
+    # 3. Containers (pick free host ports if the defaults are taken by other programs)
+    $sqlPort = Select-HostPort 'MSSQL_PORT' 1433 'marketlane-sql' 1433 $dotenv $envFile
+    $rabbitPort = Select-HostPort 'RABBITMQ_PORT' 5672 'marketlane-rabbitmq' 5672 $dotenv $envFile
+    $null = Select-HostPort 'RABBITMQ_MANAGEMENT_PORT' 15672 'marketlane-rabbitmq' 15672 $dotenv $envFile
+    Write-Step "Starting SQL Server (port $sqlPort) and RabbitMQ (port $rabbitPort) containers"
+    $compose = Invoke-Logged docker @('compose', 'up', '-d')
+    if ($compose.Code -ne 0) { throw 'docker compose up failed (see log).' }
+
+    Write-Step 'Waiting for SQL Server to accept logins'
+    $sqlReady = $false; $loginFailed = $false
+    $deadline = (Get-Date).AddMinutes(3)
+    while ((Get-Date) -lt $deadline -and -not $sqlReady) {
+        $state = (Invoke-Logged docker @('inspect', '-f', '{{.State.Status}}', 'marketlane-sql') -Quiet).Output.Trim()
+        if ($state -eq 'exited') { break }
+        foreach ($tool in @('/opt/mssql-tools18/bin/sqlcmd', '/opt/mssql-tools/bin/sqlcmd')) {
+            $probe = Invoke-Logged docker @('exec', 'marketlane-sql', $tool, '-S', 'localhost', '-U', 'sa', '-P', $sqlPassword, '-C', '-b', '-Q', 'SELECT 1') -Quiet
+            if ($probe.Code -eq 0) { $sqlReady = $true; break }
+            if ($probe.Output -match 'Login failed') { $loginFailed = $true }
+        }
+        if (-not $sqlReady) { Start-Sleep -Seconds 5 }
+    }
+    if (-not $sqlReady) {
+        Add-Content -Path $log -Value (Invoke-Logged docker @('logs', '--tail', '40', 'marketlane-sql') -Quiet).Output
+        if ($loginFailed) { throw 'SQL Server is running but rejects the sa password from .env (the database volume was probably created with a different password).' }
+        throw 'SQL Server did not become ready (container log tail written to the setup log).'
+    }
+    Write-Result 'SQL Server container' $true "accepting logins on localhost,$sqlPort"
+
+    Write-Step 'Waiting for RabbitMQ'
+    $rabbitReady = $false
+    $deadline = (Get-Date).AddMinutes(2)
+    while ((Get-Date) -lt $deadline -and -not $rabbitReady) {
+        $ping = Invoke-Logged docker @('exec', 'marketlane-rabbitmq', 'rabbitmq-diagnostics', '-q', 'ping') -Quiet
+        if ($ping.Code -eq 0) { $rabbitReady = $true } else { Start-Sleep -Seconds 5 }
+    }
+    Write-Result 'RabbitMQ container' $rabbitReady $(if ($rabbitReady) { 'ping ok' } else { 'not ready; API will use the logging publisher' })
+
+    $connectionString = "Server=127.0.0.1,$sqlPort;Database=MarketplaceDb;User Id=sa;Password=$sqlPassword;Encrypt=True;TrustServerCertificate=True"
+    $env:ConnectionStrings__MarketplaceDb = $connectionString
+    $hostListeners = (Get-NetTCPConnection -LocalPort $sqlPort -State Listen -ErrorAction SilentlyContinue |
+        ForEach-Object { "{0}:{1} {2}" -f $_.LocalAddress, $_.LocalPort, (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }) -join '; '
+    Add-Content -Path $log -Value "Listeners on port ${sqlPort}: $hostListeners"
+    Write-Result 'Windows can reach SQL port' (Test-TcpConnect $sqlPort) "127.0.0.1:$sqlPort (listeners: $hostListeners)"
+
+    # 4. Stop any API instance that would lock the build output
+    Get-Process -Name 'Marketplace.Api' -ErrorAction SilentlyContinue | ForEach-Object {
+        Write-Step "Stopping running Marketplace.Api (PID $($_.Id)) so the build can replace its files"
+        Stop-Process -Id $_.Id -Force
+    }
+
+    # 5. Vulnerable package fix
+    Write-Step 'Updating Microsoft.Bcl.Cryptography to the latest version'
+    $add = Invoke-Logged dotnet @('add', 'src/Marketplace.Infrastructure/Marketplace.Infrastructure.csproj', 'package', 'Microsoft.Bcl.Cryptography')
+    $vuln = Invoke-Logged dotnet @('list', 'Marketplace.sln', 'package', '--vulnerable', '--include-transitive')
+    $vulnClean = ($add.Code -eq 0) -and ($vuln.Code -eq 0) -and ($vuln.Output -notmatch '\b(Low|Moderate|High|Critical)\b')
+    Write-Result 'No vulnerable NuGet packages' $vulnClean $(if ($vulnClean) { 'dotnet list --vulnerable is clean' } else { 'see log for remaining packages' })
+
+    # 6. User secrets (so plain "dotnet run" works without $env variables)
+    Write-Step 'Storing local settings in .NET User Secrets'
+    Invoke-Logged dotnet @('user-secrets', 'init', '--project', $apiProject) -Quiet | Out-Null
+    $existing = @{}
+    foreach ($line in ((Invoke-Logged dotnet @('user-secrets', 'list', '--project', $apiProject) -Quiet).Output -split "`r?`n")) {
+        if ($line -match '^(.+?) = (.*)$') { $existing[$Matches[1]] = $Matches[2] }
+    }
+    $secrets = [ordered]@{ 'ConnectionStrings:MarketplaceDb' = $connectionString }
+    if ($rabbitReady) {
+        $secrets['RabbitMq:UserName'] = $rabbitUser
+        $secrets['RabbitMq:Password'] = $rabbitPassword
+        $secrets['RabbitMq:Port'] = "$rabbitPort"
+    }
+    $adminEmail = $existing['DevSeed:AdminEmail']
+    if (-not $adminEmail) { $adminEmail = 'admin@marketlane.local'; $secrets['DevSeed:AdminEmail'] = $adminEmail }
+    $adminPassword = $existing['DevSeed:AdminPassword']
+    if (-not $adminPassword) { $adminPassword = New-StrongPassword; $secrets['DevSeed:AdminPassword'] = $adminPassword }
+    foreach ($key in $secrets.Keys) {
+        $set = Invoke-Logged dotnet @('user-secrets', 'set', $key, $secrets[$key], '--project', $apiProject) -Quiet
+        if ($set.Code -ne 0) { throw "Could not store user secret $key." }
+    }
+    Write-Result 'User secrets' $true ("stored: " + (($secrets.Keys) -join ', '))
+
+    # 7. Database schema
+    Write-Step 'Applying EF Core migrations'
+    Invoke-Logged dotnet @('tool', 'restore') | Out-Null
+    $migrate = Invoke-Logged dotnet @('ef', 'database', 'update', '--project', 'src/Marketplace.Infrastructure', '--startup-project', $apiProject)
+    if ($migrate.Code -ne 0) { throw 'dotnet ef database update failed (see log).' }
+    Write-Result 'Database migrations' $true 'MarketplaceDb is up to date'
+
+    # 8. Build
+    Write-Step 'Building the .NET solution'
+    $build = Invoke-Logged dotnet @('build', 'Marketplace.sln', '-nologo')
+    Write-Result '.NET build' ($build.Code -eq 0) $(if ($build.Code -eq 0) { 'succeeded' } else { 'failed (see log)' })
+    if ($build.Code -ne 0) { throw '.NET build failed.' }
+
+    Write-Step 'Building the Angular app'
+    Push-Location (Join-Path $root 'marketplace-web')
+    if (-not (Test-Path 'node_modules')) { Invoke-Logged npm @('ci') | Out-Null }
+    $ng = Invoke-Logged npm @('run', 'build')
+    Pop-Location
+    Write-Result 'Angular build' ($ng.Code -eq 0) $(if ($ng.Code -eq 0) { 'succeeded' } else { 'failed (see log)' })
+
+    # 9. Start the API and run smoke tests
+    Write-Step 'Starting the API on http://localhost:5001'
+    $exe = Join-Path $root 'src\Marketplace.Api\bin\Debug\net11.0\Marketplace.Api.exe'
+    $env:ASPNETCORE_ENVIRONMENT = 'Development'
+    $env:ASPNETCORE_URLS = 'http://localhost:5001'
+    $apiProcess = Start-Process -FilePath $exe -WorkingDirectory (Join-Path $root 'src\Marketplace.Api') `
+        -RedirectStandardOutput (Join-Path $logDir 'api-out.txt') -RedirectStandardError (Join-Path $logDir 'api-err.txt') `
+        -WindowStyle Hidden -PassThru
+    $base = 'http://localhost:5001'
+    $products = @{ Code = -1 }
+    $deadline = (Get-Date).AddSeconds(90)
+    while ((Get-Date) -lt $deadline -and $products.Code -ne 200) {
+        Start-Sleep -Seconds 3
+        $products = Get-Status 'GET' "$base/api/products" @{} $null
+    }
+    $productCount = 0
+    if ($products.Code -eq 200) { $productCount = @($products.Content | ConvertFrom-Json | ForEach-Object { $_ }).Count }
+    Write-Result 'GET /api/products' ($products.Code -eq 200) "HTTP $($products.Code), $productCount products"
+    if ($products.Code -ne 200) { throw 'API did not start (see .local-setup\api-out.txt).' }
+
+    $seedLog = Get-Content (Join-Path $logDir 'api-out.txt') -Raw
+    $seeded = $seedLog -match 'development admin'
+    Write-Result 'Development admin seed ran' $seeded $(if ($seedLog -match 'Created development admin') { 'admin created' } elseif ($seeded) { 'admin already existed' } else { 'no seed log line' })
+
+    $adminLogin = Get-Status 'POST' "$base/api/auth/login" @{} (@{ email = $adminEmail; password = $adminPassword } | ConvertTo-Json)
+    $adminToken = $null; $adminRole = ''
+    if ($adminLogin.Code -eq 200) { $json = $adminLogin.Content | ConvertFrom-Json; $adminToken = $json.accessToken; $adminRole = $json.role }
+    Write-Result 'Admin login' (($adminLogin.Code -eq 200) -and ($adminRole -eq 'Admin')) "HTTP $($adminLogin.Code), role '$adminRole'"
+
+    if ($adminToken) {
+        $adminUsers = Get-Status 'GET' "$base/api/admin/users" @{ Authorization = "Bearer $adminToken" } $null
+        Write-Result 'Admin -> GET /api/admin/users' ($adminUsers.Code -eq 200) "HTTP $($adminUsers.Code) (expected 200)"
+        $me = Get-Status 'GET' "$base/api/auth/me" @{ Authorization = "Bearer $adminToken" } $null
+        Write-Result 'Admin -> GET /api/auth/me' ($me.Code -eq 200) "HTTP $($me.Code) (expected 200)"
+    }
+
+    $customerEmail = "smoketest-$([guid]::NewGuid().ToString('N').Substring(0, 8))@marketlane.local"
+    $register = Get-Status 'POST' "$base/api/auth/register" @{} (@{ email = $customerEmail; password = (New-StrongPassword) } | ConvertTo-Json)
+    $customerToken = $null; $customerRole = ''
+    if ($register.Code -eq 201) { $json = $register.Content | ConvertFrom-Json; $customerToken = $json.accessToken; $customerRole = $json.role }
+    Write-Result 'Customer registration' (($register.Code -eq 201) -and ($customerRole -eq 'Customer')) "HTTP $($register.Code), role '$customerRole' (test user $customerEmail)"
+
+    if ($customerToken) {
+        $forbidden = Get-Status 'GET' "$base/api/admin/users" @{ Authorization = "Bearer $customerToken" } $null
+        Write-Result 'Customer -> GET /api/admin/users' ($forbidden.Code -eq 403) "HTTP $($forbidden.Code) (expected 403)"
+    }
+
+    $anonymous = Get-Status 'GET' "$base/api/admin/users" @{} $null
+    Write-Result 'No token -> GET /api/admin/users' ($anonymous.Code -eq 401) "HTTP $($anonymous.Code) (expected 401)"
+}
+catch {
+    Write-Result 'Setup' $false $_.Exception.Message
+}
+finally {
+    if ($apiProcess -and -not $apiProcess.HasExited) { Stop-Process -Id $apiProcess.Id -Force }
+    $summary = "SETUP FINISHED with $failures failure(s)"
+    Add-Content -Path $log -Value $summary
+    if ($failures -eq 0) { Write-Host $summary -ForegroundColor Green } else { Write-Host $summary -ForegroundColor Red }
+    Write-Host "Full log: $log"
+}
