@@ -63,3 +63,9 @@ footer span { color: var(--muted); font-size: 12px; }
 .card-actions button:disabled { border-color: var(--line); color: var(--muted); cursor: not-allowed; }
 .card-actions span { color: #1f5a3f; font-size: 11px; } .card-actions span.error { color: #a34836; } .card-actions a { color: var(--forest); }
 .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; color: #fff; background: var(--copper); font-size: 10px; font-weight: 700; }
+.ask { display: grid; gap: 8px; margin-bottom: 22px; padding: 16px 18px; border: 1px solid #dfe6dd; background: #f6f9f5; }
+.ask-label { color: var(--forest); font-size: 12px; font-weight: 700; } .ask-label span { margin-left: 6px; padding: 2px 6px; color: #fff; background: var(--forest); font-size: 9px; letter-spacing: .08em; }
+.ask-row { display: flex; gap: 10px; } .ask-row input { flex: 1; height: 42px; padding: 0 12px; border: 1px solid #dcded7; background: #fff; font: inherit; font-size: 13px; }
+.ask-row button { height: 42px; padding: 0 20px; border: 0; color: #fff; background: var(--forest); font-size: 13px; cursor: pointer; } .ask-row button:disabled { opacity: .5; cursor: not-allowed; }
+.ask-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: 12px; } .ask-summary.error { color: #a34836; }
+.ask-note { color: var(--muted); }

@@ -501,6 +501,21 @@ try {
                     Write-Result 'AI: friendly 503 when the model is down' ($aiResponse.Code -eq 503) "HTTP $($aiResponse.Code)"
                 }
 
+                # Natural-language search against the REAL local model.
+                $askWatch = [System.Diagnostics.Stopwatch]::StartNew()
+                $ask = Get-Status 'POST' "$base/api/products/ai-search" @{} '{"query":"cheapest coffee under 20"}'
+                $askWatch.Stop()
+                if ($ask.Code -eq 200) {
+                    $askJson = $ask.Content | ConvertFrom-Json
+                    $understood = $askJson.interpretation | ConvertTo-Json -Compress
+                    Add-Content -Path $log -Value "AI search interpretation: $understood"
+                    $expectAi = [bool]$ollamaReady
+                    $askOk = ($askJson.aiUsed -eq $expectAi) -and ($askJson.interpretation.maxPrice -eq 20) -and ($null -eq $askJson.interpretation.minPrice) -and ($askJson.results.totalCount -ge 1)
+                    Write-Result 'AI: natural-language search' $askOk "HTTP 200 in $([int]$askWatch.Elapsed.TotalSeconds) s, aiUsed=$($askJson.aiUsed), $($askJson.results.totalCount) result(s), understood $understood"
+                } else {
+                    Write-Result 'AI: natural-language search' $false "HTTP $($ask.Code)"
+                }
+
                 $noCategory = Get-Status 'POST' $productsUrl $sellerAuth '{"name":"No category","description":"","price":5,"stockQuantity":1}'
                 Write-Result 'Products: category is required' ($noCategory.Code -eq 400) "HTTP $($noCategory.Code) (expected 400)"
                 $badCategory = Get-Status 'POST' $productsUrl $sellerAuth '{"categoryId":"99999999-9999-9999-9999-999999999999","name":"Bad category","description":"","price":5,"stockQuantity":1}'

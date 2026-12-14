@@ -14,6 +14,7 @@ Marketlane is a learning project for a marketplace where customers browse indepe
 - Automated tests: xUnit unit tests (domain rules, services with fakes) and API integration tests (WebApplicationFactory against a separate SQL Server test database). Run with `dotnet test --solution Marketplace.sln`.
 - Server-side cart and checkout: orders split per shop, stock reserved in one transaction with optimistic concurrency (no overselling), customer order history, seller "orders to ship" with mark-as-shipped, and an OrderPlaced event on its own RabbitMQ queue.
 - AI product description writer for sellers: Microsoft.Extensions.AI `IChatClient` with a local Ollama model (llama3.2:3b in Docker), structured JSON output, prompt-injection fencing, output cleaning, per-user rate limiting, and human review before saving.
+- Natural-language search ("cheapest coffee under 20"): the model translates the sentence into catalog filters, code extracts prices and checks every value, and search falls back to plain text when the model is unavailable.
 - SQL Server persistence through EF Core and checked-in migrations.
 - SQL Server and RabbitMQ development containers in `compose.yaml`.
 - RabbitMQ `AccountRegistered` publisher and background consumer.

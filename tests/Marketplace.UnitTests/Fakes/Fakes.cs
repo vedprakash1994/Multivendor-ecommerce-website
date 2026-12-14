@@ -123,10 +123,15 @@ public sealed class FakeProductRepository : IProductRepository
     public List<Product> Products { get; } = [];
     public CatalogQuery? LastQuery { get; private set; }
 
+    public List<CatalogQuery> Queries { get; } = [];
+    /// <summary>How many results the fake catalog "finds" for a query (default: none).</summary>
+    public Func<CatalogQuery, int> TotalFor { get; set; } = _ => 0;
+
     public Task<PagedResult<ProductListItem>> SearchCatalogAsync(CatalogQuery query, CancellationToken cancellationToken)
     {
         LastQuery = query;
-        return Task.FromResult(new PagedResult<ProductListItem>([], query.Page, query.PageSize, 0));
+        Queries.Add(query);
+        return Task.FromResult(new PagedResult<ProductListItem>([], query.Page, query.PageSize, TotalFor(query)));
     }
     public Task<IReadOnlyList<Product>> ListBySellerAsync(Guid sellerId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Product>>(Products.Where(product => product.SellerId == sellerId).ToArray());

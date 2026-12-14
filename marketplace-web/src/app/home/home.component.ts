@@ -1,13 +1,13 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { catchError, debounceTime, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, debounceTime, finalize, map, of, startWith, switchMap } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { CartService } from '../cart/cart.service';
 import { CategoryService } from '../catalog/category.service';
-import { CatalogQuery, CatalogSort, PagedResult, Product } from '../product.model';
+import { AiSearchResult, CatalogQuery, CatalogSort, PagedResult, Product } from '../product.model';
 import { ProductService } from '../product.service';
 
 type CatalogState =
@@ -108,6 +108,55 @@ export class HomeComponent {
         this.cartMessage.set({ productId: product.id, text: error.error?.message ?? 'Could not add to cart.', error: true });
       }
     });
+  }
+
+  // "Ask in your own words": the AI only fills in the normal filters, which the shopper can then adjust.
+  readonly askControl = new FormControl('', { nonNullable: true, validators: [Validators.minLength(2), Validators.maxLength(200)] });
+  readonly asking = signal(false);
+  readonly askResult = signal<AiSearchResult | null>(null);
+  readonly askError = signal('');
+
+  ask(): void {
+    const query = this.askControl.value.trim();
+    if (query.length < 2 || this.askControl.invalid) return;
+    this.askError.set('');
+    this.asking.set(true);
+    this.productService.aiSearch(query).pipe(finalize(() => this.asking.set(false))).subscribe({
+      next: result => {
+        this.askResult.set(result);
+        const found = result.interpretation;
+        this.filters.setValue({
+          search: found.keywords ?? '',
+          categoryId: found.categoryId ?? '',
+          sort: found.sort,
+          inStock: found.inStockOnly,
+          minPrice: found.minPrice?.toString() ?? '',
+          maxPrice: found.maxPrice?.toString() ?? ''
+        }, { emitEvent: false });
+        this.navigate(1);
+      },
+      error: error => this.askError.set(error.status === 429
+        ? 'Too many questions in a minute. Please wait a moment.'
+        : 'The search assistant could not answer. Try the filters below.')
+    });
+  }
+
+  clearAsk(): void { this.askResult.set(null); this.askControl.reset(''); }
+
+  /** Human-readable summary of what the assistant understood, e.g. "Coffee & Tea · under 2000". */
+  describe(result: AiSearchResult): string {
+    const found = result.interpretation;
+    const parts: string[] = [];
+    if (found.keywords) parts.push(`"${found.keywords}"`);
+    if (found.categoryName) parts.push(found.categoryName);
+    if (found.minPrice !== null && found.maxPrice !== null) parts.push(`${found.minPrice} to ${found.maxPrice}`);
+    else if (found.maxPrice !== null) parts.push(`under ${found.maxPrice}`);
+    else if (found.minPrice !== null) parts.push(`from ${found.minPrice}`);
+    if (found.inStockOnly) parts.push('in stock');
+    if (found.sort === 'price_asc') parts.push('cheapest first');
+    if (found.sort === 'price_desc') parts.push('most expensive first');
+    if (found.sort === 'newest') parts.push('newest first');
+    return parts.length ? parts.join(' · ') : 'everything';
   }
 
   goToPage(page: number): void {

@@ -35,6 +35,22 @@
       <div><p class="eyebrow">THE MARKETPLACE</p><h2>Worth discovering</h2></div>
       <p>Thoughtful goods from independent sellers.</p>
     </div>
+    <form class="ask" (submit)="$event.preventDefault(); ask()" aria-label="Ask in your own words">
+      <label for="ask-input" class="ask-label">Ask in your own words <span>AI</span></label>
+      <div class="ask-row">
+        <input id="ask-input" [formControl]="askControl" maxlength="200" placeholder="e.g. a gift under 2000 for a coffee lover" />
+        <button type="submit" [disabled]="asking() || askControl.value.trim().length < 2">{{ asking() ? 'Thinking…' : 'Ask' }}</button>
+      </div>
+      @if (askResult(); as result) {
+        <p class="ask-summary" role="status">
+          @if (result.aiUsed) { Understood: <strong>{{ describe(result) }}</strong>. Adjust the filters below if needed. }
+          @for (note of result.notes; track note) { <span class="ask-note">{{ note }}</span> }
+          <button type="button" class="link-button" (click)="clearAsk()">Clear</button>
+        </p>
+      }
+      @if (askError()) { <p class="ask-summary error" role="alert">{{ askError() }}</p> }
+    </form>
+
     <form class="filters" [formGroup]="filters" aria-label="Filter products">
       <label class="search-box"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search products or shops</span><input type="search" formControlName="search" maxlength="100" placeholder="Search products or shops" /></label>
       <label class="field"><span>Category</span>

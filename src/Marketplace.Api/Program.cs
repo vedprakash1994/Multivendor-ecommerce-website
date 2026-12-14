@@ -100,6 +100,7 @@ builder.Services.AddChatClient(_ => (IChatClient)new OllamaApiClient(
         ai["Ollama:Model"] ?? "llama3.2:3b"))
     .UseLogging();
 builder.Services.AddScoped<ProductDescriptionWriter>();
+builder.Services.AddScoped<CatalogSearchAssistant>();
 builder.Services.AddAiRateLimit(ai.GetValue("RequestsPerMinute", 10));
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

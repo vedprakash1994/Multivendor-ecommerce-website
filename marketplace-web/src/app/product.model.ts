@@ -30,3 +30,21 @@ export interface CatalogQuery {
   page?: number;
   pageSize?: number;
 }
+
+export interface SearchInterpretation {
+  keywords: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  minPrice: number | null;
+  maxPrice: number | null;
+  inStockOnly: boolean;
+  sort: CatalogSort;
+}
+
+export interface AiSearchResult {
+  query: string;
+  aiUsed: boolean;
+  interpretation: SearchInterpretation;
+  notes: string[];
+  results: PagedResult<Product>;
+}
