@@ -52,9 +52,10 @@ public sealed class MarketplaceApiFactory : WebApplicationFactory<Program>, IAsy
         {
             services.RemoveAll<IMessagePublisher>();
             services.AddSingleton<IMessagePublisher>(Messages);
-            // No RabbitMQ consumer in tests.
-            var consumer = services.Where(service => service.ImplementationType == typeof(AccountRegisteredConsumer)).ToList();
-            foreach (var descriptor in consumer) services.Remove(descriptor);
+            // No RabbitMQ consumers in tests: remove every RabbitMqConsumer<T> background service.
+            var consumers = services.Where(service => service.ImplementationType?.BaseType is { IsGenericType: true } baseType
+                && baseType.GetGenericTypeDefinition() == typeof(RabbitMqConsumer<>)).ToList();
+            foreach (var descriptor in consumers) services.Remove(descriptor);
         });
     }
 }

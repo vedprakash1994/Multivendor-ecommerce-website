@@ -1,0 +1,53 @@
+<main class="page">
+  <header><a class="brand" routerLink="/">Marketlane</a><nav><a routerLink="/">Continue shopping</a><a routerLink="/orders">My orders</a></nav></header>
+
+  <section class="heading"><p class="eyebrow">YOUR CART</p><h1>Ready when you are</h1></section>
+
+  @if (errorMessage()) { <div class="form-error" role="alert">{{ errorMessage() }}</div> }
+
+  @if (cartService.cart(); as cart) {
+    @if (cart.lines.length === 0) {
+      <div class="empty-card"><p>Your cart is empty.</p><a class="primary" routerLink="/">Explore the marketplace</a></div>
+    } @else {
+      <div class="layout">
+        <div class="shops">
+          @for (shop of shops(); track shop.shopName) {
+            <section class="shop">
+              <h2>{{ shop.shopName }}</h2>
+              @for (line of shop.lines; track line.productId) {
+                <div class="line" [class.problem]="line.problem">
+                  <div class="info">
+                    <strong>{{ line.productName }}</strong>
+                    <span>{{ line.unitPrice | currency }} each</span>
+                    @if (line.problem) { <span class="problem-text">{{ line.problem }}</span> }
+                  </div>
+                  <div class="quantity" role="group" [attr.aria-label]="'Quantity of ' + line.productName">
+                    <button type="button" [disabled]="busy()" (click)="change(line, line.quantity - 1)" aria-label="One less">−</button>
+                    <span>{{ line.quantity }}</span>
+                    <button type="button" [disabled]="busy() || line.quantity >= max || line.quantity >= line.stockQuantity" (click)="change(line, line.quantity + 1)" aria-label="One more">+</button>
+                  </div>
+                  <strong class="total">{{ line.lineTotal | currency }}</strong>
+                  <button type="button" class="remove" [disabled]="busy()" (click)="remove(line)">Remove</button>
+                </div>
+              }
+              <p class="subtotal">Shipped by {{ shop.shopName }} · {{ shop.subtotal | currency }}</p>
+            </section>
+          }
+        </div>
+
+        <aside class="summary">
+          <h2>Summary</h2>
+          <p><span>Items</span><span>{{ cart.itemCount }}</span></p>
+          <p class="grand"><span>Total</span><strong>{{ cart.total | currency }}</strong></p>
+          @if (!cart.canCheckout) { <p class="note">Fix the highlighted items to continue.</p> }
+          <button type="button" class="primary" [disabled]="!cart.canCheckout || placing() || busy()" (click)="placeOrder()">
+            {{ placing() ? 'Placing order…' : 'Place order' }}
+          </button>
+          <p class="note">Payment is not part of this learning project yet: placing an order reserves the items.</p>
+        </aside>
+      </div>
+    }
+  } @else {
+    <p class="muted">Loading your cart…</p>
+  }
+</main>

@@ -57,3 +57,9 @@ footer { display: flex; justify-content: space-between; align-items: center; bor
 footer span { color: var(--muted); font-size: 12px; }
 @media (max-width: 800px) { .page { padding: 0 28px; }.hero { min-height: auto; grid-template-columns: 1fr 1fr; gap: 22px; padding: 48px 0 60px; }.hero-copy { padding-left: 0; } .hero-art { height: 380px; }.grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 580px) { .page { padding: 0 20px; }.topbar { height: 72px; }nav { gap: 15px; }nav .nav-cta { padding: 9px 11px; }.hero { grid-template-columns: 1fr; padding: 40px 0 48px; }.hero-copy { padding: 0; }h1 { font-size: 61px; }.hero-art { height: 325px; }.section-heading { display: block; }.section-heading h2 { font-size: 32px; }.section-heading>p { margin-top: 8px; }.search-box { margin-left: 0; }.grid { grid-template-columns: 1fr; }.product-art { height: 230px; }footer { align-items: start; gap: 10px; flex-direction: column; } }
+.card-actions { display: grid; gap: 6px; padding: 0 18px 18px; }
+.card-actions button { height: 38px; border: 1px solid var(--forest); color: var(--forest); background: #fff; font-size: 12px; cursor: pointer; }
+.card-actions button:hover:not(:disabled) { color: #fff; background: var(--forest); }
+.card-actions button:disabled { border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+.card-actions span { color: #1f5a3f; font-size: 11px; } .card-actions span.error { color: #a34836; } .card-actions a { color: var(--forest); }
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; color: #fff; background: var(--copper); font-size: 10px; font-weight: 700; }

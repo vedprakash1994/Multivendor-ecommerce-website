@@ -11,5 +11,9 @@ export const routes: Routes = [
   { path: 'become-seller', canActivate: [authGuard], loadComponent: () => import('./sellers/become-seller/become-seller.component').then(module => module.BecomeSellerComponent) },
   { path: 'admin/seller-applications', canActivate: [roleGuard(Roles.Admin)], loadComponent: () => import('./admin/seller-applications/seller-applications.component').then(module => module.SellerApplicationsComponent) },
   { path: 'seller/products', canActivate: [roleGuard(Roles.Seller)], loadComponent: () => import('./seller/products/seller-products.component').then(module => module.SellerProductsComponent) },
+  { path: 'cart', canActivate: [authGuard], loadComponent: () => import('./cart/cart.component').then(module => module.CartComponent) },
+  { path: 'orders', canActivate: [authGuard], loadComponent: () => import('./orders/order-list/order-list.component').then(module => module.OrderListComponent) },
+  { path: 'orders/:id', canActivate: [authGuard], loadComponent: () => import('./orders/order-detail/order-detail.component').then(module => module.OrderDetailComponent) },
+  { path: 'seller/orders', canActivate: [roleGuard(Roles.Seller)], loadComponent: () => import('./seller/orders/seller-orders.component').then(module => module.SellerOrdersComponent) },
   { path: '**', redirectTo: '' }
 ];

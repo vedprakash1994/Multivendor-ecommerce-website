@@ -65,5 +65,20 @@ public sealed class SqlProductRepository(MarketplaceDbContext dbContext) : IProd
     public Task<Product?> FindForSellerAsync(Guid productId, Guid sellerId, CancellationToken cancellationToken) =>
         dbContext.Products.SingleOrDefaultAsync(product => product.Id == productId && product.SellerId == sellerId, cancellationToken);
 
+    public async Task<IReadOnlyList<ProductForPurchase>> GetForPurchaseAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken)
+    {
+        // Products MUST be tracked here: checkout changes their stock and EF checks their RowVersion on save.
+        // Do not add AsNoTracking() anywhere in this query: in EF Core it switches off tracking for the
+        // WHOLE query, not just one table. That mistake once let two customers buy the same last item
+        // (caught by CartAndCheckoutTests.Two_customers_racing_for_the_last_item_cannot_both_win).
+        var rows = await (
+            from product in dbContext.Products
+            join seller in dbContext.Sellers on product.SellerId equals seller.Id
+            where productIds.Contains(product.Id)
+            select new { product, seller.ShopName, seller.Status })
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => new ProductForPurchase(row.product, row.ShopName, row.Status == SellerStatus.Approved)).ToArray();
+    }
+
     public void Add(Product product) => dbContext.Products.Add(product);
 }

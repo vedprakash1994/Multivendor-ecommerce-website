@@ -3,10 +3,12 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { AuthPayload, AuthResponse, CurrentUser } from './auth.models';
 import { Role, Roles } from './roles';
+import { CartService } from '../cart/cart.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly cart = inject(CartService);
   private readonly apiUrl = 'http://localhost:5001/api/auth';
   private readonly tokenState = signal<string | null>(null);
   private readonly userState = signal<CurrentUser | null>(null);
@@ -35,6 +37,7 @@ export class AuthService {
   }
 
   signOut(): void {
+    this.cart.clear();
     this.tokenState.set(null);
     this.userState.set(null);
   }

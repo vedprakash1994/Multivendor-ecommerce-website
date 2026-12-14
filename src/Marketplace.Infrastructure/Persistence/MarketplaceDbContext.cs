@@ -1,5 +1,7 @@
 using Marketplace.Application.Persistence;
+using Marketplace.Domain.Carts;
 using Marketplace.Domain.Categories;
+using Marketplace.Domain.Orders;
 using Marketplace.Domain.Products;
 using Marketplace.Domain.Sellers;
 using Marketplace.Domain.Users;
@@ -13,8 +15,22 @@ public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> 
     public DbSet<MarketplaceUser> Users => Set<MarketplaceUser>();
     public DbSet<Seller> Sellers => Set<Seller>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<SellerOrder> SellerOrders => Set<SellerOrder>();
 
-    Task IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken) => SaveChangesAsync(cancellationToken);
+    async Task IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            // A RowVersion changed (or a row disappeared) since we read it: someone else saved first.
+            throw new ConcurrencyConflictException("The data was changed by another request.", exception);
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,6 +53,46 @@ public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> 
             entity.HasData(
                 new { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), SellerId = DemoData.RoasteryShopId, CategoryId = DemoData.CoffeeCategoryId, CreatedAt = DemoData.SeededAt, Name = "Demo coffee beans", Description = "Medium roast, whole beans, 250 g.", Price = 14.50m, StockQuantity = 25, IsActive = true },
                 new { Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"), SellerId = DemoData.ClayShopId, CategoryId = DemoData.CeramicsCategoryId, CreatedAt = DemoData.SeededAt, Name = "Demo ceramic mug", Description = "Hand-thrown stoneware mug, 350 ml.", Price = 18m, StockQuantity = 12, IsActive = true });
+        });
+
+        modelBuilder.Entity<CartItem>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.UserId, item.ProductId }).IsUnique();   // one line per product
+            entity.HasOne<MarketplaceUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Product>().WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.HasKey(order => order.Id);
+            entity.Property(order => order.OrderNumber).HasMaxLength(32).IsRequired();
+            entity.HasIndex(order => order.OrderNumber).IsUnique();
+            entity.Property(order => order.Total).HasPrecision(18, 2);
+            entity.HasIndex(order => new { order.CustomerId, order.CreatedAt });
+            entity.HasOne<MarketplaceUser>().WithMany().HasForeignKey(order => order.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(order => order.SellerOrders).WithOne().HasForeignKey(sellerOrder => sellerOrder.OrderId).OnDelete(DeleteBehavior.Cascade);
+            entity.Navigation(order => order.SellerOrders).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<SellerOrder>(entity =>
+        {
+            entity.HasKey(sellerOrder => sellerOrder.Id);
+            entity.Property(sellerOrder => sellerOrder.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(sellerOrder => sellerOrder.Subtotal).HasPrecision(18, 2);
+            entity.HasIndex(sellerOrder => new { sellerOrder.SellerId, sellerOrder.Status });   // seller's incoming orders
+            entity.HasOne<Seller>().WithMany().HasForeignKey(sellerOrder => sellerOrder.SellerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(sellerOrder => sellerOrder.Lines).WithOne().HasForeignKey(line => line.SellerOrderId).OnDelete(DeleteBehavior.Cascade);
+            entity.Navigation(sellerOrder => sellerOrder.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<OrderLine>(entity =>
+        {
+            entity.HasKey(line => line.Id);
+            entity.Property(line => line.ProductName).HasMaxLength(Product.NameMaxLength).IsRequired();
+            entity.Property(line => line.UnitPrice).HasPrecision(18, 2);
+            entity.Property(line => line.LineTotal).HasPrecision(18, 2);
+            entity.HasOne<Product>().WithMany().HasForeignKey(line => line.ProductId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Category>(entity =>

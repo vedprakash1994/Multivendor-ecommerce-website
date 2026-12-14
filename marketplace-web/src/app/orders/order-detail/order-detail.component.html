@@ -1,0 +1,28 @@
+<main class="page">
+  <header><a class="brand" routerLink="/">Marketlane</a><nav><a routerLink="/">Shop</a><a routerLink="/orders">My orders</a></nav></header>
+
+  @if (order() === undefined) {
+    <p class="muted">Loading…</p>
+  } @else if (order() === null) {
+    <section class="heading"><h1>Order not found</h1><p class="muted"><a routerLink="/orders">Back to your orders</a></p></section>
+  } @else if (order(); as current) {
+    @if (justPlaced()) { <div class="success" role="status">Thank you! Your order has been placed.</div> }
+    <section class="heading">
+      <p class="eyebrow">ORDER {{ current.orderNumber }}</p>
+      <h1>{{ current.total | currency }}</h1>
+      <p class="muted">Placed {{ current.createdAt | date:'medium' }} · <span class="status" [attr.data-status]="current.status">{{ current.status }}</span></p>
+    </section>
+
+    @for (shop of current.shops; track shop.id) {
+      <section class="card shop">
+        <div class="shop-head"><h2>{{ shop.shopName }}</h2><span class="status" [attr.data-status]="shop.status">{{ shop.status }}@if (shop.shippedAt) { · {{ shop.shippedAt | date:'mediumDate' }} }</span></div>
+        <table>
+          @for (line of shop.lines; track line.productId) {
+            <tr><td>{{ line.productName }}</td><td class="num">{{ line.quantity }} × {{ line.unitPrice | currency }}</td><td class="num">{{ line.lineTotal | currency }}</td></tr>
+          }
+          <tr class="sum"><td>Subtotal</td><td></td><td class="num">{{ shop.subtotal | currency }}</td></tr>
+        </table>
+      </section>
+    }
+  }
+</main>

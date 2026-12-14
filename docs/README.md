@@ -15,5 +15,6 @@ Read these guides in order. Each explains **what** a concept is, **why** this pr
 11. [Seller products and ownership checks](10-seller-products.md)
 12. [Categories, search, filters and paging](11-catalog-search.md)
 13. [Automated tests (xUnit)](12-testing.md)
+14. [Cart, checkout and split orders](13-cart-and-checkout.md)
 
 When a feature changes, update its guide and this index in the same change. The root README describes what currently works; future items are marked so they are not mistaken for implemented features.

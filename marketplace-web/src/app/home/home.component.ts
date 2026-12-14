@@ -1,10 +1,11 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, map, of, startWith, switchMap } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { CartService } from '../cart/cart.service';
 import { CategoryService } from '../catalog/category.service';
 import { CatalogQuery, CatalogSort, PagedResult, Product } from '../product.model';
 import { ProductService } from '../product.service';
@@ -46,6 +47,10 @@ export class HomeComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly auth = inject(AuthService);
+  readonly cart = inject(CartService);
+  /** Short feedback under a card after "Add to cart": product id + message. */
+  readonly cartMessage = signal<{ productId: string; text: string; error: boolean } | null>(null);
+  readonly addingId = signal<string | null>(null);
 
   readonly sortOptions: { value: CatalogSort; label: string }[] = [
     { value: 'name', label: 'Name A–Z' },
@@ -75,6 +80,7 @@ export class HomeComponent {
     { initialValue: { status: 'loading' } as CatalogState });
 
   constructor() {
+    if (this.auth.isAuthenticated()) this.cart.load().subscribe({ error: () => undefined });
     // URL -> form (first load and browser Back/Forward), without triggering a new navigation.
     this.query$.pipe(takeUntilDestroyed()).subscribe(query => this.filters.setValue({
       search: query.search ?? '',
@@ -87,6 +93,21 @@ export class HomeComponent {
 
     // Form -> URL. Typing waits 300 ms; any filter change starts again at page 1.
     this.filters.valueChanges.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => this.navigate(1));
+  }
+
+  addToCart(product: Product): void {
+    if (!this.auth.isAuthenticated()) {
+      void this.router.navigate(['/sign-in'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    this.addingId.set(product.id);
+    this.cart.add(product.id).subscribe({
+      next: () => { this.addingId.set(null); this.cartMessage.set({ productId: product.id, text: 'Added to your cart.', error: false }); },
+      error: error => {
+        this.addingId.set(null);
+        this.cartMessage.set({ productId: product.id, text: error.error?.message ?? 'Could not add to cart.', error: true });
+      }
+    });
   }
 
   goToPage(page: number): void {

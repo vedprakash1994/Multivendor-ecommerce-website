@@ -1,10 +1,15 @@
 using Marketplace.Application.Authentication;
+using Marketplace.Application.Carts;
+using Marketplace.Application.Messaging;
+using Marketplace.Application.Orders;
 using Marketplace.Application.Categories;
 using Marketplace.Application.Persistence;
 using Marketplace.Application.Products;
 using Marketplace.Application.Products.Catalog;
 using Marketplace.Application.Products.ListProducts;
 using Marketplace.Application.Sellers;
+using Marketplace.Domain.Carts;
+using Marketplace.Domain.Orders;
 using Marketplace.Domain.Products;
 using Marketplace.Domain.Sellers;
 using Marketplace.Domain.Users;
@@ -18,7 +23,55 @@ namespace Marketplace.UnitTests.Fakes;
 public sealed class FakeUnitOfWork : IUnitOfWork
 {
     public int SaveCount { get; private set; }
-    public Task SaveChangesAsync(CancellationToken cancellationToken) { SaveCount++; return Task.CompletedTask; }
+    /// <summary>Set to simulate another request saving the same rows first.</summary>
+    public bool SimulateConcurrencyConflict { get; set; }
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        if (SimulateConcurrencyConflict) throw new ConcurrencyConflictException("Simulated conflict.");
+        SaveCount++;
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeMessagePublisher : IMessagePublisher
+{
+    public List<object> Published { get; } = [];
+    public Task PublishAsync<TMessage>(TMessage message, CancellationToken cancellationToken) where TMessage : class
+    {
+        Published.Add(message);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeCartRepository : ICartRepository
+{
+    public List<CartItem> Items { get; } = [];
+    public Task<IReadOnlyList<CartItem>> GetItemsAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CartItem>>(Items.Where(item => item.UserId == userId).ToArray());
+    public Task<CartItem?> FindAsync(Guid userId, Guid productId, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(item => item.UserId == userId && item.ProductId == productId));
+    public Task<IReadOnlyList<CartLineView>> GetLinesAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CartLineView>>([]);
+    public void Add(CartItem item) => Items.Add(item);
+    public void Remove(CartItem item) => Items.Remove(item);
+}
+
+public sealed class FakeOrderRepository : IOrderRepository
+{
+    public List<Order> Orders { get; } = [];
+    public void Add(Order order) => Orders.Add(order);
+    public Task<OrderView?> GetForCustomerAsync(Guid orderId, Guid customerId, CancellationToken cancellationToken)
+    {
+        var order = Orders.SingleOrDefault(item => item.Id == orderId && item.CustomerId == customerId);
+        return Task.FromResult(order is null ? null : new OrderView(order.Id, order.OrderNumber, order.CreatedAt, order.Total, "Placed",
+            order.SellerOrders.Select(part => new SellerOrderView(part.Id, part.SellerId, "Shop", part.Status.ToString(), part.Subtotal, null, [])).ToArray()));
+    }
+    public Task<IReadOnlyList<OrderSummary>> ListForCustomerAsync(Guid customerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OrderSummary>>([]);
+    public Task<IReadOnlyList<IncomingOrderView>> ListForSellerAsync(Guid sellerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<IncomingOrderView>>([]);
+    public Task<SellerOrder?> FindSellerOrderAsync(Guid sellerOrderId, Guid sellerId, CancellationToken cancellationToken) =>
+        Task.FromResult(Orders.SelectMany(order => order.SellerOrders).SingleOrDefault(part => part.Id == sellerOrderId && part.SellerId == sellerId));
 }
 
 public sealed class FakeUserRepository : IUserRepository
@@ -80,6 +133,12 @@ public sealed class FakeProductRepository : IProductRepository
     public Task<Product?> FindForSellerAsync(Guid productId, Guid sellerId, CancellationToken cancellationToken) =>
         Task.FromResult(Products.SingleOrDefault(product => product.Id == productId && product.SellerId == sellerId));
     public void Add(Product product) => Products.Add(product);
+
+    /// <summary>Shops listed here are treated as not approved.</summary>
+    public HashSet<Guid> UnapprovedShops { get; } = [];
+    public Task<IReadOnlyList<ProductForPurchase>> GetForPurchaseAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ProductForPurchase>>(Products.Where(product => productIds.Contains(product.Id))
+            .Select(product => new ProductForPurchase(product, "Shop", !UnapprovedShops.Contains(product.SellerId))).ToArray());
 }
 
 public sealed class FakeCategoryRepository : ICategoryRepository

@@ -4,6 +4,8 @@
     <nav aria-label="Main navigation">
       <a routerLink="/">Shop</a>
       @if (auth.isAuthenticated()) {
+        <a routerLink="/cart">Cart @if (cart.itemCount()) { <span class="badge">{{ cart.itemCount() }}</span> }</a>
+        <a routerLink="/orders">Orders</a>
         <a routerLink="/account">My account</a>
         @if (auth.isAdmin()) { <a class="nav-cta" routerLink="/admin/seller-applications">Review shops</a> }
         @else if (auth.isSeller()) { <a class="nav-cta" routerLink="/seller/products">My shop</a> }
@@ -66,6 +68,14 @@
                   <div class="product-art" [class.warm-art]="index % 2 === 1"><span aria-hidden="true">✳</span><span class="category-tag">{{ product.categoryName }}</span></div>
                   <div class="card-info"><div><p class="seller-label">{{ product.shopName }}</p><h3>{{ product.name }}</h3></div>
                     <div class="price-row"><strong>{{ product.price | currency }}</strong><span>{{ product.stockQuantity > 0 ? product.stockQuantity + ' available' : 'Sold out' }}</span></div>
+                  </div>
+                  <div class="card-actions">
+                    <button type="button" [disabled]="product.stockQuantity === 0 || addingId() === product.id" (click)="addToCart(product)">
+                      {{ product.stockQuantity === 0 ? 'Sold out' : (addingId() === product.id ? 'Adding…' : 'Add to cart') }}
+                    </button>
+                    @if (cartMessage(); as message) { @if (message.productId === product.id) {
+                      <span [class.error]="message.error" role="status">{{ message.text }} @if (!message.error) { <a routerLink="/cart">View cart</a> }</span>
+                    } }
                   </div>
                 </article>
               }

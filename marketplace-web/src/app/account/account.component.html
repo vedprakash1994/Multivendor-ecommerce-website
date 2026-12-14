@@ -11,6 +11,8 @@
       } @else {
         <a class="shop-link" [routerLink]="currentUser.role === 'Seller' ? '/seller/products' : '/become-seller'">{{ currentUser.role === 'Seller' ? 'Manage my products' : 'Open your shop' }} <span aria-hidden="true">→</span></a>
       }
+      <a class="shop-link" routerLink="/orders">My orders <span aria-hidden="true">→</span></a>
+      @if (currentUser.role === 'Seller') { <a class="shop-link" routerLink="/seller/orders">Orders to ship <span aria-hidden="true">→</span></a> }
       <a class="shop-link" routerLink="/">Back to the marketplace <span aria-hidden="true">→</span></a>
     } @else {
       <h1>Checking your session…</h1>

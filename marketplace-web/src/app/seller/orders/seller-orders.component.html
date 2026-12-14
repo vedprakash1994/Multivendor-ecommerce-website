@@ -1,0 +1,33 @@
+<main class="page">
+  <header><a class="brand" routerLink="/">Marketlane</a><nav><a routerLink="/seller/products">My products</a><a routerLink="/account">My account</a></nav></header>
+  <section class="heading"><p class="eyebrow">SELLER · ORDERS TO SHIP</p><h1>Incoming orders</h1><p class="muted">You only see the items your shop must ship.</p></section>
+
+  @if (errorMessage()) { <div class="form-error" role="alert">{{ errorMessage() }}</div> }
+
+  @if (orders(); as list) {
+    @if (list.length === 0) {
+      <div class="card empty"><p>No orders yet.</p></div>
+    } @else {
+      @for (order of list; track order.id) {
+        <section class="card shop">
+          <div class="shop-head">
+            <div><h2>{{ order.orderNumber }}</h2><span class="muted">{{ order.createdAt | date:'medium' }} · {{ order.customerEmail }}</span></div>
+            @if (order.status === 'Placed') {
+              <button type="button" class="primary" [disabled]="busyId() === order.id" (click)="ship(order)">Mark as shipped</button>
+            } @else {
+              <span class="status" [attr.data-status]="order.status">Shipped {{ order.shippedAt | date:'mediumDate' }}</span>
+            }
+          </div>
+          <table>
+            @for (line of order.lines; track line.productId) {
+              <tr><td>{{ line.productName }}</td><td class="num">{{ line.quantity }} × {{ line.unitPrice | currency }}</td><td class="num">{{ line.lineTotal | currency }}</td></tr>
+            }
+            <tr class="sum"><td>Subtotal</td><td></td><td class="num">{{ order.subtotal | currency }}</td></tr>
+          </table>
+        </section>
+      }
+    }
+  } @else {
+    <p class="muted">Loading…</p>
+  }
+</main>

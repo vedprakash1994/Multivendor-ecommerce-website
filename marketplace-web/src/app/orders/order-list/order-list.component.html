@@ -1,0 +1,23 @@
+<main class="page">
+  <header><a class="brand" routerLink="/">Marketlane</a><nav><a routerLink="/">Shop</a><a routerLink="/cart">Cart</a><a routerLink="/account">My account</a></nav></header>
+  <section class="heading"><p class="eyebrow">MY ORDERS</p><h1>Your orders</h1></section>
+
+  @if (orders(); as list) {
+    @if (list.length === 0) {
+      <div class="card empty"><p>No orders yet.</p><a class="primary" routerLink="/">Start shopping</a></div>
+    } @else {
+      <ul class="list">
+        @for (order of list; track order.id) {
+          <li class="card row">
+            <div><a class="number" [routerLink]="['/orders', order.id]">{{ order.orderNumber }}</a><span class="muted">{{ order.createdAt | date:'medium' }}</span></div>
+            <span class="muted">{{ order.itemCount }} item(s) · {{ order.shopCount }} shop(s)</span>
+            <span class="status" [attr.data-status]="order.status">{{ order.status }}</span>
+            <strong>{{ order.total | currency }}</strong>
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <p class="muted">Loading…</p>
+  }
+</main>

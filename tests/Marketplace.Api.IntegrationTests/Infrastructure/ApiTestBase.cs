@@ -10,6 +10,12 @@ public sealed record SellerProduct(Guid Id, Guid CategoryId, string Name, string
 public sealed record CatalogItem(Guid Id, Guid SellerId, string ShopName, Guid CategoryId, string CategoryName, string Name, string Description, decimal Price, int StockQuantity);
 public sealed record CatalogPage(List<CatalogItem> Items, int Page, int PageSize, int TotalCount, int TotalPages);
 public sealed record CategoryItem(Guid Id, string Name, string Slug, int ProductCount);
+public sealed record CartLine(Guid ProductId, string ProductName, Guid SellerId, string ShopName, decimal UnitPrice, int Quantity, int StockQuantity, bool Available, decimal LineTotal, string? Problem);
+public sealed record Cart(List<CartLine> Lines, int ItemCount, decimal Total, bool CanCheckout);
+public sealed record OrderLineDto(Guid ProductId, string ProductName, decimal UnitPrice, int Quantity, decimal LineTotal);
+public sealed record ShopOrder(Guid Id, Guid SellerId, string ShopName, string Status, decimal Subtotal, DateTimeOffset? ShippedAt, List<OrderLineDto> Lines);
+public sealed record OrderDto(Guid Id, string OrderNumber, DateTimeOffset CreatedAt, decimal Total, string Status, List<ShopOrder> Shops);
+public sealed record IncomingOrder(Guid Id, Guid OrderId, string OrderNumber, string CustomerEmail, string Status, decimal Subtotal, List<OrderLineDto> Lines);
 
 /// <summary>Helpers that read like the user's journey: register, sign in, open a shop.</summary>
 [Collection(ApiCollection.Name)]

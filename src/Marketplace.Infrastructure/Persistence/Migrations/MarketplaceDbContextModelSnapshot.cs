@@ -16,7 +16,7 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214072107_AddCategories";
+    public override string LastMigrationId => "20261214074922_AddCartAndOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,34 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("Marketplace.Domain.Carts.CartItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("AddedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Quantity")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProductId");
+
+                b.HasIndex("UserId", "ProductId")
+                    .IsUnique();
+
+                b.ToTable("CartItems");
+            });
 
         modelBuilder.Entity("Marketplace.Domain.Categories.Category", b =>
             {
@@ -113,6 +141,107 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                         Slug = "other",
                         SortOrder = 99
                     });
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Orders.Order", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("OrderNumber")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
+
+                b.Property<decimal>("Total")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrderNumber")
+                    .IsUnique();
+
+                b.HasIndex("CustomerId", "CreatedAt");
+
+                b.ToTable("Orders");
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Orders.OrderLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal>("LineTotal")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ProductName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("Quantity")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("SellerOrderId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProductId");
+
+                b.HasIndex("SellerOrderId");
+
+                b.ToTable("OrderLine");
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Orders.SellerOrder", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("SellerId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("ShippedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<decimal>("Subtotal")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrderId");
+
+                b.HasIndex("SellerId", "Status");
+
+                b.ToTable("SellerOrders");
             });
 
         modelBuilder.Entity("Marketplace.Domain.Products.Product", b =>
@@ -318,6 +447,60 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Marketplace.Domain.Carts.CartItem", b =>
+            {
+                b.HasOne("Marketplace.Domain.Products.Product", null)
+                    .WithMany()
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Marketplace.Domain.Users.MarketplaceUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Orders.Order", b =>
+            {
+                b.HasOne("Marketplace.Domain.Users.MarketplaceUser", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Orders.OrderLine", b =>
+            {
+                b.HasOne("Marketplace.Domain.Products.Product", null)
+                    .WithMany()
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Marketplace.Domain.Orders.SellerOrder", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("SellerOrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Orders.SellerOrder", b =>
+            {
+                b.HasOne("Marketplace.Domain.Orders.Order", null)
+                    .WithMany("SellerOrders")
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Marketplace.Domain.Sellers.Seller", null)
+                    .WithMany()
+                    .HasForeignKey("SellerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Marketplace.Domain.Products.Product", b =>
             {
                 b.HasOne("Marketplace.Domain.Categories.Category", null)
@@ -340,6 +523,16 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("Marketplace.Domain.Sellers.Seller", "UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Orders.Order", b =>
+            {
+                b.Navigation("SellerOrders");
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Orders.SellerOrder", b =>
+            {
+                b.Navigation("Lines");
             });
 #pragma warning restore 612, 618
     }

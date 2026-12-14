@@ -4,6 +4,9 @@ using Marketplace.Domain.Products;
 
 namespace Marketplace.Application.Products;
 
+/// <summary>A product loaded for buying, with what checkout needs to know about its shop.</summary>
+public sealed record ProductForPurchase(Product Product, string ShopName, bool ShopApproved);
+
 public interface IProductRepository
 {
     /// <summary>Public catalog: active products of approved shops, filtered, sorted and paged in SQL.</summary>
@@ -17,6 +20,9 @@ public interface IProductRepository
     /// Another seller's product id gives null, exactly like an id that does not exist.
     /// </summary>
     Task<Product?> FindForSellerAsync(Guid productId, Guid sellerId, CancellationToken cancellationToken);
+
+    /// <summary>Loads products (tracked, so stock can be changed) together with their shop's status.</summary>
+    Task<IReadOnlyList<ProductForPurchase>> GetForPurchaseAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken);
 
     void Add(Product product);
 }

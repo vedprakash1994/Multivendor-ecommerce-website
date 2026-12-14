@@ -3,16 +3,20 @@ using System.Text;
 using Marketplace.Api.Authorization;
 using Marketplace.Api.Development;
 using Marketplace.Application.Authentication;
+using Marketplace.Application.Carts;
 using Marketplace.Application.Categories;
 using Marketplace.Application.Messaging;
+using Marketplace.Application.Orders;
 using Marketplace.Application.Persistence;
 using Marketplace.Application.Sellers;
 using Marketplace.Application.Products;
 using Marketplace.Application.Products.ListProducts;
 using Marketplace.Application.Products.SellerProducts;
 using Marketplace.Infrastructure.Authentication;
+using Marketplace.Infrastructure.Carts;
 using Marketplace.Infrastructure.Categories;
 using Marketplace.Infrastructure.Messaging;
+using Marketplace.Infrastructure.Orders;
 using Marketplace.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Products;
 using Marketplace.Infrastructure.Sellers;
@@ -63,6 +67,7 @@ if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(builder.Con
 else
     builder.Services.AddSingleton<IMessagePublisher, RabbitMqMessagePublisher>();
 builder.Services.AddHostedService<AccountRegisteredConsumer>();
+builder.Services.AddHostedService<OrderPlacedConsumer>();
 builder.Services.AddScoped<IUserRepository, SqlUserRepository>();
 builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
 builder.Services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
@@ -74,6 +79,11 @@ builder.Services.AddScoped<ISellerRepository, SqlSellerRepository>();
 builder.Services.AddScoped<SellerOnboardingService>();
 builder.Services.AddScoped<SellerProductService>();
 builder.Services.AddScoped<ICategoryRepository, SqlCategoryRepository>();
+builder.Services.AddScoped<ICartRepository, SqlCartRepository>();
+builder.Services.AddScoped<IOrderRepository, SqlOrderRepository>();
+builder.Services.AddScoped<CartService>();
+builder.Services.AddScoped<CheckoutService>();
+builder.Services.AddScoped<OrderService>();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCors(options => options.AddPolicy("Angular", policy =>
