@@ -6,7 +6,7 @@ import { AuthPayload, AuthResponse, CurrentUser } from './auth.models';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'https://localhost:7001/api/auth';
+  private readonly apiUrl = 'http://localhost:5001/api/auth';
   private readonly tokenState = signal<string | null>(null);
   private readonly userState = signal<CurrentUser | null>(null);
 

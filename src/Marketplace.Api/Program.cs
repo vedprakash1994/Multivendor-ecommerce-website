@@ -49,7 +49,10 @@ var databaseConnection = builder.Configuration.GetConnectionString("MarketplaceD
     ?? throw new InvalidOperationException("Configure ConnectionStrings:MarketplaceDb using a secure local secret or environment variable.");
 builder.Services.AddDbContext<MarketplaceDbContext>(options => options.UseSqlServer(databaseConnection));
 builder.Services.Configure<RabbitMqSettings>(builder.Configuration.GetSection("RabbitMq"));
-builder.Services.AddSingleton<IMessagePublisher, RabbitMqMessagePublisher>();
+if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(builder.Configuration["RabbitMq:Password"]))
+    builder.Services.AddSingleton<IMessagePublisher, LoggingMessagePublisher>();
+else
+    builder.Services.AddSingleton<IMessagePublisher, RabbitMqMessagePublisher>();
 builder.Services.AddHostedService<AccountRegisteredConsumer>();
 builder.Services.AddScoped<IUserRepository, SqlUserRepository>();
 builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
@@ -62,7 +65,8 @@ builder.Services.AddCors(options => options.AddPolicy("Angular", policy =>
     policy.WithOrigins(builder.Configuration["Frontend:Origin"] ?? "http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 app.UseCors("Angular");
 app.UseAuthentication();
 app.UseAuthorization();

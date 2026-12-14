@@ -72,7 +72,7 @@ In the same terminal where you set the environment variables:
 dotnet run --project src/Marketplace.Api
 ```
 
-The API uses `https://localhost:7001` and `http://localhost:5001` with its launch profile.
+In Development, the API uses `http://localhost:5001` so the browser can call it without a trusted local certificate. HTTPS redirection is enabled outside Development.
 
 ### 6. Start Angular
 
@@ -94,6 +94,19 @@ cd marketplace-web
 npm ci
 npm run build
 ```
+
+## Test without Docker Desktop
+
+Windows machines with SQL Server LocalDB can still test API registration, JWT login, and Angular pages. Run from the repository root in one PowerShell terminal:
+
+```powershell
+$env:ConnectionStrings__MarketplaceDb = "Server=(localdb)\MSSQLLocalDB;Database=MarketplaceDb;Trusted_Connection=True;Encrypt=False"
+dotnet tool restore
+dotnet ef database update --project src/Marketplace.Infrastructure --startup-project src/Marketplace.Api
+dotnet run --project src/Marketplace.Api
+```
+
+In Development, leaving `RabbitMq__Password` unset selects a logging publisher so registration still works; account events are logged, not delivered. For a full RabbitMQ test, start Docker Compose and set the broker credentials as described above.
 
 ## Current learning-project limits
 

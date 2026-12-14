@@ -9,7 +9,7 @@
 
 ## Current flow
 
-1. Angular registration/sign-in form sends email and password to `/api/auth/register` or `/api/auth/login` over HTTPS.
+1. Angular registration/sign-in form sends email and password to `/api/auth/register` or `/api/auth/login`. Production must use HTTPS; Development uses localhost HTTP for the browser test loop.
 2. `AuthenticationService` calls the password hasher and `IUserRepository`.
 3. `AspNetPasswordHasher` generates/verifies a salted password hash; plaintext passwords are not persisted or logged.
 4. `JwtAccessTokenIssuer` creates a short-lived HMAC-SHA256 token with `sub`, `email`, and `role` claims.

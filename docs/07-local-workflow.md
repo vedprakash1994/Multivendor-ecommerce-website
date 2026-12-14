@@ -31,6 +31,10 @@ npm start
 
 Open `http://localhost:4200`, try product search, register, visit the account page, sign out, and sign back in. RabbitMQ management at `http://localhost:15672` shows the durable queue; API logs show consumed events.
 
+## Test without Docker Desktop
+
+Windows machines with SQL Server LocalDB can still test API registration, JWT login, and Angular pages. Set `ConnectionStrings__MarketplaceDb` to `Server=(localdb)\MSSQLLocalDB;Database=MarketplaceDb;Trusted_Connection=True;Encrypt=False`, apply migrations, and run the API. In Development, if `RabbitMq__Password` is unset, `LoggingMessagePublisher` logs the event type instead of connecting to a broker. This mode does not test RabbitMQ delivery; use Compose for that.
+
 ## Verification commands
 
 ```powershell
@@ -49,6 +53,6 @@ No automated test projects exist yet, so `dotnet test` has no application tests 
 - **SQL login error:** match the API connection password to the SQL SA password in `.env`; a changed initial password may require recreating the local SQL volume.
 - **SQL refused:** wait for SQL Server initialization, then rerun `dotnet ef database update`.
 - **RabbitMQ auth refused:** match `RabbitMq__UserName`/`RabbitMq__Password` with `.env`; the API runs outside Docker and connects through localhost.
-- **CORS/HTTPS issue:** browse from `http://localhost:4200` and use the API HTTPS URL; trust the ASP.NET Core development certificate.
+- **CORS/HTTPS issue:** browse from `http://localhost:4200` and use the API Development URL `http://localhost:5001`. Production requires HTTPS.
 - **EF command missing:** run `dotnet tool restore` from the repository root.
 - **Angular package issue:** run `npm ci` from `marketplace-web`.
