@@ -244,11 +244,40 @@ try {
     $pendingModel = Invoke-Logged dotnet (@('ef', 'migrations', 'has-pending-model-changes') + $efProject)
     Write-Result 'Model matches migrations' ($pendingModel.Code -eq 0) $(if ($pendingModel.Code -eq 0) { 'no pending model changes' } else { 'model changed without a migration (see log)' })
 
-    # 8. Build
+    # 8. Test projects: add NuGet packages once (latest stable) and include them in the solution
+    $testProjects = [ordered]@{
+        'tests/Marketplace.UnitTests/Marketplace.UnitTests.csproj' = @('Microsoft.NET.Test.Sdk', 'xunit.v3', 'xunit.runner.visualstudio')
+        'tests/Marketplace.Api.IntegrationTests/Marketplace.Api.IntegrationTests.csproj' = @('Microsoft.NET.Test.Sdk', 'xunit.v3', 'xunit.runner.visualstudio', 'Microsoft.AspNetCore.Mvc.Testing')
+    }
+    $solutionProjects = (Invoke-Logged dotnet @('sln', 'Marketplace.sln', 'list') -Quiet).Output
+    foreach ($project in $testProjects.Keys) {
+        if (-not (Test-Path $project)) { continue }
+        $projectXml = Get-Content $project -Raw
+        foreach ($package in $testProjects[$project]) {
+            if ($projectXml -notmatch ('Include="' + [regex]::Escape($package) + '"')) {
+                Write-Step "Adding $package to $(Split-Path $project -Leaf)"
+                $addPackage = Invoke-Logged dotnet @('add', $project, 'package', $package)
+                if ($addPackage.Code -ne 0) { throw "Could not add $package to $project." }
+            }
+        }
+        if ($solutionProjects -notmatch [regex]::Escape((Split-Path $project -Leaf))) {
+            Write-Step "Adding $(Split-Path $project -Leaf) to the solution"
+            Invoke-Logged dotnet @('sln', 'Marketplace.sln', 'add', $project) | Out-Null
+        }
+    }
+
+    # 9. Build
     Write-Step 'Building the .NET solution'
     $build = Invoke-Logged dotnet @('build', 'Marketplace.sln', '-nologo')
     Write-Result '.NET build' ($build.Code -eq 0) $(if ($build.Code -eq 0) { 'succeeded' } else { 'failed (see log)' })
     if ($build.Code -ne 0) { throw '.NET build failed.' }
+
+    Write-Step 'Running unit and integration tests (separate MarketplaceDb_Tests database)'
+    $env:MARKETPLACE_TEST_DB = "Server=127.0.0.1,$sqlPort;Database=MarketplaceDb_Tests;User Id=sa;Password=$sqlPassword;Encrypt=True;TrustServerCertificate=True"
+    $tests = Invoke-Logged dotnet @('test', '--solution', 'Marketplace.sln', '--no-build')
+    $testSummary = (($tests.Output -split "`r?`n") | Where-Object { $_ -match '^\s*(total|failed|succeeded|skipped):' } | ForEach-Object { $_.Trim() }) -join ', '
+    if (-not $testSummary) { $testSummary = 'no summary found (see log)' }
+    Write-Result 'dotnet test' ($tests.Code -eq 0) $testSummary
 
     Write-Step 'Building the Angular app'
     Push-Location (Join-Path $root 'marketplace-web')

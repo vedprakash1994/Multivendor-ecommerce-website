@@ -1,0 +1,79 @@
+using Marketplace.Application.Messaging;
+using Marketplace.Infrastructure.Messaging;
+using Marketplace.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Marketplace.Api.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// Runs the real API in memory (no network port) against a separate test database.
+/// Everything is real (controllers, JWT, EF Core, SQL Server) except the message
+/// broker, which is replaced by a recorder so tests can check what was published.
+/// </summary>
+public sealed class MarketplaceApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public const string AdminEmail = "test-admin@marketlane.local";
+    public const string AdminPassword = "Test-Admin-Password-42!";
+
+    /// <summary>Set by dev-setup.ps1. Falls back to SQL Server LocalDB.</summary>
+    public static string ConnectionString { get; } =
+        Environment.GetEnvironmentVariable("MARKETPLACE_TEST_DB")
+        ?? @"Server=(localdb)\MSSQLLocalDB;Database=MarketplaceDb_Tests;Trusted_Connection=True;TrustServerCertificate=True";
+
+    public RecordingMessagePublisher Messages { get; } = new();
+
+    public async ValueTask InitializeAsync()
+    {
+        // Program.cs reads these while it starts; environment variables win over user secrets.
+        Environment.SetEnvironmentVariable("ConnectionStrings__MarketplaceDb", ConnectionString);
+        Environment.SetEnvironmentVariable("DevSeed__AdminEmail", AdminEmail);
+        Environment.SetEnvironmentVariable("DevSeed__AdminPassword", AdminPassword);
+
+        // Fresh schema for every test run, created by the real migrations (so migrations are tested too).
+        var options = new DbContextOptionsBuilder<MarketplaceDbContext>().UseSqlServer(ConnectionString).Options;
+        await using (var db = new MarketplaceDbContext(options))
+        {
+            await db.Database.EnsureDeletedAsync();
+            await db.Database.MigrateAsync();
+        }
+
+        _ = Server; // start the app now: this runs Program.cs, including the development admin seed
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IMessagePublisher>();
+            services.AddSingleton<IMessagePublisher>(Messages);
+            // No RabbitMQ consumer in tests.
+            var consumer = services.Where(service => service.ImplementationType == typeof(AccountRegisteredConsumer)).ToList();
+            foreach (var descriptor in consumer) services.Remove(descriptor);
+        });
+    }
+}
+
+[CollectionDefinition(Name)]
+public sealed class ApiCollection : ICollectionFixture<MarketplaceApiFactory>
+{
+    // All API test classes share one running app and one database, and run one after another.
+    public const string Name = "API";
+}
+
+public sealed class RecordingMessagePublisher : IMessagePublisher
+{
+    private readonly List<object> _messages = [];
+    public IReadOnlyList<object> Published { get { lock (_messages) return _messages.ToArray(); } }
+
+    public Task PublishAsync<TMessage>(TMessage message, CancellationToken cancellationToken) where TMessage : class
+    {
+        lock (_messages) _messages.Add(message);
+        return Task.CompletedTask;
+    }
+}

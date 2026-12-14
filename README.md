@@ -11,6 +11,7 @@ Marketlane is a learning project for a marketplace where customers browse indepe
 - Seller onboarding: customers apply to open a shop, admins approve or reject with a reason, rejected applicants can resubmit; Angular "Open your shop" and admin review pages.
 - Seller product management with ownership checks (a seller can only see and change their own products; others get 404), hide/show instead of delete, shop names in the catalog, and two demo shops.
 - Product categories and server-side catalog search: text search across products and shops, category/price/stock filters, sorting, and paging (OFFSET/FETCH), with filters kept in the Angular URL.
+- Automated tests: 57 xUnit unit tests (domain rules, services with fakes) and 37 API integration tests (WebApplicationFactory against a separate SQL Server test database). Run with `dotnet test --solution Marketplace.sln`.
 - SQL Server persistence through EF Core and checked-in migrations.
 - SQL Server and RabbitMQ development containers in `compose.yaml`.
 - RabbitMQ `AccountRegistered` publisher and background consumer.

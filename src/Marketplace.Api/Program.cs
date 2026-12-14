@@ -88,3 +88,6 @@ app.UseAuthorization();
 app.MapControllers();
 await app.SeedDevelopmentAdminAsync();
 app.Run();
+
+/// <summary>Makes Program visible to WebApplicationFactory in the integration tests.</summary>
+public partial class Program;
