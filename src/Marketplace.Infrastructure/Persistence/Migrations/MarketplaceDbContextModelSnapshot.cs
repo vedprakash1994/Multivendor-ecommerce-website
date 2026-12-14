@@ -16,7 +16,7 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203164801_InitialCreate";
+    public override string LastMigrationId => "20261214065915_AddSellers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -80,6 +80,56 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Marketplace.Domain.Sellers.Seller", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("AppliedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("RejectionReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("ReviewedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid?>("ReviewedBy")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ShopName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ShopName")
+                    .IsUnique();
+
+                b.HasIndex("Status");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("Sellers");
+            });
+
         modelBuilder.Entity("Marketplace.Domain.Users.MarketplaceUser", b =>
             {
                 b.Property<Guid>("Id")
@@ -107,6 +157,15 @@ partial class MarketplaceDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("Marketplace.Domain.Sellers.Seller", b =>
+            {
+                b.HasOne("Marketplace.Domain.Users.MarketplaceUser", null)
+                    .WithOne()
+                    .HasForeignKey("Marketplace.Domain.Sellers.Seller", "UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../auth.service';
 
@@ -20,6 +20,7 @@ const passwordsMatch: ValidatorFn = (control: AbstractControl): ValidationErrors
 export class RegisterComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
 
   readonly submitting = signal(false);
@@ -40,7 +41,11 @@ export class RegisterComponent {
     const { email, password } = this.form.getRawValue();
     this.submitting.set(true);
     this.auth.register({ email, password }).pipe(finalize(() => this.submitting.set(false))).subscribe({
-      next: () => { void this.router.navigateByUrl('/account'); },
+      next: () => {
+        // Only follow same-site paths, never an absolute or protocol-relative URL (open redirect).
+        const next = this.route.snapshot.queryParamMap.get('next');
+        void this.router.navigateByUrl(next?.startsWith('/') && !next.startsWith('//') ? next : '/account');
+      },
       error: error => this.errorMessage.set(error.error?.message ?? 'We could not create your account. Please try again.')
     });
   }

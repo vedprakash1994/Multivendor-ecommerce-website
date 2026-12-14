@@ -1,13 +1,18 @@
+using Marketplace.Application.Persistence;
 using Marketplace.Domain.Products;
+using Marketplace.Domain.Sellers;
 using Marketplace.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace Marketplace.Infrastructure.Persistence;
 
-public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> options) : DbContext(options)
+public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> options) : DbContext(options), IUnitOfWork
 {
     public DbSet<Product> Products => Set<Product>();
     public DbSet<MarketplaceUser> Users => Set<MarketplaceUser>();
+    public DbSet<Seller> Sellers => Set<Seller>();
+
+    Task IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken) => SaveChangesAsync(cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -30,6 +35,19 @@ public sealed class MarketplaceDbContext(DbContextOptions<MarketplaceDbContext> 
             entity.Property(user => user.PasswordHash).HasMaxLength(1000).IsRequired();
             entity.Property(user => user.Role).HasMaxLength(50).IsRequired();
             entity.HasIndex(user => user.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<Seller>(entity =>
+        {
+            entity.HasKey(seller => seller.Id);
+            entity.Property(seller => seller.ShopName).HasMaxLength(Seller.ShopNameMaxLength).IsRequired();
+            entity.Property(seller => seller.Description).HasMaxLength(Seller.DescriptionMaxLength).IsRequired();
+            entity.Property(seller => seller.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(seller => seller.RejectionReason).HasMaxLength(Seller.RejectionReasonMaxLength);
+            entity.HasIndex(seller => seller.UserId).IsUnique();      // one shop per user
+            entity.HasIndex(seller => seller.ShopName).IsUnique();    // shop names are unique
+            entity.HasIndex(seller => seller.Status);                 // admin filters by status
+            entity.HasOne<MarketplaceUser>().WithOne().HasForeignKey<Seller>(seller => seller.UserId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

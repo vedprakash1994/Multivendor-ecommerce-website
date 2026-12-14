@@ -6,6 +6,11 @@
       <h1>Welcome in.</h1>
       <p class="intro">You’re signed in and ready to explore independent shops.</p>
       <div class="profile-row"><span class="avatar">{{ currentUser.email.charAt(0).toUpperCase() }}</span><div><strong>{{ currentUser.email }}</strong><span>{{ currentUser.role }} account</span></div></div>
+      @if (currentUser.role === 'Admin') {
+        <a class="shop-link" routerLink="/admin/seller-applications">Review seller applications <span aria-hidden="true">→</span></a>
+      } @else {
+        <a class="shop-link" routerLink="/become-seller">{{ currentUser.role === 'Seller' ? 'My shop' : 'Open your shop' }} <span aria-hidden="true">→</span></a>
+      }
       <a class="shop-link" routerLink="/">Back to the marketplace <span aria-hidden="true">→</span></a>
     } @else {
       <h1>Checking your session…</h1>

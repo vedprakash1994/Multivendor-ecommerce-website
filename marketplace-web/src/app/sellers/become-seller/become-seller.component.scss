@@ -1,0 +1,26 @@
+:host { display: block; min-height: 100vh; background: var(--paper); }
+.page { max-width: 1160px; min-height: 100vh; margin: 0 auto; padding: 0 38px; }
+header { height: 82px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+.brand { color: var(--forest); font: 600 27px 'Playfair Display', Georgia, serif; text-decoration: none; }
+.header-link { color: var(--forest); font-size: 12px; text-decoration: none; }
+.card { width: min(100%, 620px); margin: 8vh auto; padding: 52px; border: 1px solid var(--line); background: #fff; }
+.eyebrow { margin: 0; color: var(--copper); font-size: 10px; font-weight: 700; letter-spacing: .15em; }
+h1 { margin: 13px 0 8px; color: var(--forest); font: 500 44px 'Playfair Display', Georgia, serif; letter-spacing: -.04em; }
+.intro { color: var(--muted); font-size: 13px; line-height: 1.7; }
+.intro a { color: var(--forest); font-weight: 700; }
+.status { display: inline-block; margin-top: 10px; padding: 6px 12px; font-size: 11px; font-weight: 700; letter-spacing: .05em; }
+.status.pending { color: #7a5a1e; background: #f7ecd2; }
+.notice { display: grid; gap: 4px; margin: 18px 0 6px; padding: 12px 14px; border-left: 3px solid var(--copper); background: #fbf1ea; color: #6d4430; font-size: 12px; }
+form { display: grid; gap: 10px; margin-top: 24px; }
+label { color: #34443b; font-size: 12px; font-weight: 600; }
+.optional { color: var(--muted); font-weight: 400; }
+input, textarea { width: 100%; padding: 12px 14px; border: 1px solid #dcded7; border-radius: 2px; color: var(--ink); background: #fff; font: inherit; font-size: 13px; }
+textarea { resize: vertical; }
+input:focus, textarea:focus { border-color: var(--forest); outline: 1px solid var(--forest); }
+.counter { justify-self: end; margin-top: -4px; color: var(--muted); font-size: 10px; }
+.field-error { margin-top: -4px; color: #a34836; font-size: 11px; }
+.form-error { margin: 16px 0 0; padding: 12px 14px; border-left: 3px solid #a34836; color: #783a2e; background: #fbefeb; font-size: 12px; }
+.primary { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 51px; margin-top: 14px; padding: 0 17px; border: 0; border-radius: 2px; color: #fff; background: var(--forest); font-size: 13px; cursor: pointer; }
+.primary:hover:not(:disabled) { background: #18382b; }
+.primary:disabled { cursor: not-allowed; opacity: .55; }
+@media (max-width: 560px) { .page { padding: 0 20px; } .card { margin: 6vh auto; padding: 30px 22px; } h1 { font-size: 36px; } }

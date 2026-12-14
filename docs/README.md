@@ -11,5 +11,6 @@ Read these guides in order. Each explains **what** a concept is, **why** this pr
 7. [RabbitMQ messaging](06-rabbitmq.md)
 8. [Local workflow and verification](07-local-workflow.md)
 9. [Roles and authorization policies](08-roles-and-authorization.md)
+10. [Seller onboarding](09-seller-onboarding.md)
 
 When a feature changes, update its guide and this index in the same change. The root README describes what currently works; future items are marked so they are not mistaken for implemented features.

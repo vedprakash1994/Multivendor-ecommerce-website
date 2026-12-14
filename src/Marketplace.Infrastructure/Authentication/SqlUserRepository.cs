@@ -7,6 +7,9 @@ namespace Marketplace.Infrastructure.Authentication;
 
 public sealed class SqlUserRepository(MarketplaceDbContext dbContext) : IUserRepository
 {
+    public Task<MarketplaceUser?> FindByIdAsync(Guid userId, CancellationToken cancellationToken) =>
+        dbContext.Users.SingleOrDefaultAsync(user => user.Id == userId, cancellationToken);
+
     public Task<MarketplaceUser?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
         dbContext.Users.SingleOrDefaultAsync(user => user.Email == email, cancellationToken);
 

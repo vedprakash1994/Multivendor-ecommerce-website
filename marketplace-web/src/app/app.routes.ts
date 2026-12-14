@@ -1,10 +1,14 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './auth/auth.guard';
+import { roleGuard } from './auth/role.guard';
+import { Roles } from './auth/roles';
 
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./home/home.component').then(module => module.HomeComponent) },
   { path: 'sign-in', loadComponent: () => import('./auth/sign-in/sign-in.component').then(module => module.SignInComponent) },
   { path: 'register', loadComponent: () => import('./auth/register/register.component').then(module => module.RegisterComponent) },
   { path: 'account', canActivate: [authGuard], loadComponent: () => import('./account/account.component').then(module => module.AccountComponent) },
+  { path: 'become-seller', canActivate: [authGuard], loadComponent: () => import('./sellers/become-seller/become-seller.component').then(module => module.BecomeSellerComponent) },
+  { path: 'admin/seller-applications', canActivate: [roleGuard(Roles.Admin)], loadComponent: () => import('./admin/seller-applications/seller-applications.component').then(module => module.SellerApplicationsComponent) },
   { path: '**', redirectTo: '' }
 ];

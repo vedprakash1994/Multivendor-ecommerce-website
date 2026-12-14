@@ -1,0 +1,55 @@
+<main class="page">
+  <header><a class="brand" routerLink="/">Marketlane</a><a class="header-link" routerLink="/account">My account</a></header>
+
+  <section class="card">
+    <p class="eyebrow">OPEN YOUR SHOP</p>
+
+    @if (application() === undefined) {
+      <h1>One moment…</h1>
+      <p class="intro">Checking your shop application.</p>
+    } @else if (auth.hasRole(roles.Seller)) {
+      <h1>Your shop is open.</h1>
+      <p class="intro">You are a seller on Marketlane. Product management arrives in the next step.</p>
+    } @else if (auth.hasRole(roles.Admin)) {
+      <h1>Admins review shops.</h1>
+      <p class="intro">Admin accounts cannot open a shop. <a routerLink="/admin/seller-applications">Review applications</a></p>
+    } @else if (application()?.status === 'Pending') {
+      <h1>Thanks — we're reviewing it.</h1>
+      <p class="intro">Your application for <strong>{{ application()!.shopName }}</strong> was sent on {{ application()!.appliedAt | date:'mediumDate' }}. We'll let you know once an admin has reviewed it.</p>
+      <span class="status pending">Pending review</span>
+    } @else if (application()?.status === 'Approved') {
+      <h1>You're approved!</h1>
+      <p class="intro"><strong>{{ application()!.shopName }}</strong> is ready. Sign in again to switch your account to seller mode.</p>
+      <button class="primary" type="button" (click)="signInAgain()">Sign in again <span aria-hidden="true">→</span></button>
+    }
+
+    @if (application() !== undefined && canApply()) {
+      @if (application()?.status === 'Rejected') {
+        <h1>Let's try again.</h1>
+        <div class="notice" role="status"><strong>Your last application was not approved.</strong><span>Reason: {{ application()!.rejectionReason }}</span></div>
+        <p class="intro">Update the details below and resubmit.</p>
+      } @else {
+        <h1>Sell with us.</h1>
+        <p class="intro">Tell us about your shop. An admin reviews every new shop before it goes live.</p>
+      }
+
+      @if (errorMessage()) { <div class="form-error" role="alert">{{ errorMessage() }}</div> }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <label for="shop-name">Shop name</label>
+        <input id="shop-name" formControlName="shopName" [maxlength]="limits.shopNameMax" placeholder="e.g. Clay & Kiln Studio" [attr.aria-invalid]="form.controls.shopName.invalid && form.controls.shopName.touched" />
+        @if (form.controls.shopName.touched && form.controls.shopName.invalid) {
+          <span class="field-error">Enter a shop name of {{ limits.shopNameMin }}–{{ limits.shopNameMax }} characters.</span>
+        }
+
+        <label for="shop-description">About your shop <span class="optional">(optional)</span></label>
+        <textarea id="shop-description" formControlName="description" rows="5" [maxlength]="limits.descriptionMax" placeholder="What do you make? What makes it special?"></textarea>
+        <span class="counter">{{ form.controls.description.value.length }} / {{ limits.descriptionMax }}</span>
+
+        <button class="primary" type="submit" [disabled]="form.invalid || submitting()">
+          {{ submitting() ? 'Sending…' : (application()?.status === 'Rejected' ? 'Resubmit application' : 'Send application') }} <span aria-hidden="true">→</span>
+        </button>
+      </form>
+    }
+  </section>
+</main>

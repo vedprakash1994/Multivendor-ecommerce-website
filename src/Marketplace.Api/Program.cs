@@ -4,12 +4,16 @@ using Marketplace.Api.Authorization;
 using Marketplace.Api.Development;
 using Marketplace.Application.Authentication;
 using Marketplace.Application.Messaging;
+using Marketplace.Application.Persistence;
+using Marketplace.Application.Sellers;
 using Marketplace.Application.Products;
 using Marketplace.Application.Products.ListProducts;
 using Marketplace.Infrastructure.Authentication;
 using Marketplace.Infrastructure.Messaging;
 using Marketplace.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Products;
+using Marketplace.Infrastructure.Sellers;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -62,7 +66,11 @@ builder.Services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
 builder.Services.AddScoped<AuthenticationService>();
 builder.Services.AddScoped<IProductRepository, SqlProductRepository>();
 builder.Services.AddScoped<ListProductsHandler>();
-builder.Services.AddControllers();
+builder.Services.AddScoped<IUnitOfWork>(services => services.GetRequiredService<MarketplaceDbContext>());
+builder.Services.AddScoped<ISellerRepository, SqlSellerRepository>();
+builder.Services.AddScoped<SellerOnboardingService>();
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCors(options => options.AddPolicy("Angular", policy =>
     policy.WithOrigins(builder.Configuration["Frontend:Origin"] ?? "http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
 

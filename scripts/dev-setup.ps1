@@ -227,9 +227,22 @@ try {
     # 7. Database schema
     Write-Step 'Applying EF Core migrations'
     Invoke-Logged dotnet @('tool', 'restore') | Out-Null
+    $efProject = @('--project', 'src/Marketplace.Infrastructure', '--startup-project', $apiProject)
+    # A new migration is requested by writing its name to .local-setup\pending-migration-name.txt.
+    $pendingNameFile = Join-Path $logDir 'pending-migration-name.txt'
+    if (Test-Path $pendingNameFile) {
+        $migrationName = (Get-Content $pendingNameFile -Raw).Trim()
+        Remove-Item $pendingNameFile
+        Write-Step "Creating EF Core migration $migrationName"
+        $addMigration = Invoke-Logged dotnet (@('ef', 'migrations', 'add', $migrationName, '--output-dir', 'Persistence/Migrations') + $efProject)
+        Write-Result "Create migration $migrationName" ($addMigration.Code -eq 0) $(if ($addMigration.Code -eq 0) { 'created' } else { 'failed (see log)' })
+        if ($addMigration.Code -ne 0) { throw "Could not create migration $migrationName." }
+    }
     $migrate = Invoke-Logged dotnet @('ef', 'database', 'update', '--project', 'src/Marketplace.Infrastructure', '--startup-project', $apiProject)
     if ($migrate.Code -ne 0) { throw 'dotnet ef database update failed (see log).' }
     Write-Result 'Database migrations' $true 'MarketplaceDb is up to date'
+    $pendingModel = Invoke-Logged dotnet (@('ef', 'migrations', 'has-pending-model-changes') + $efProject)
+    Write-Result 'Model matches migrations' ($pendingModel.Code -eq 0) $(if ($pendingModel.Code -eq 0) { 'no pending model changes' } else { 'model changed without a migration (see log)' })
 
     # 8. Build
     Write-Step 'Building the .NET solution'
@@ -281,7 +294,8 @@ try {
     }
 
     $customerEmail = "smoketest-$([guid]::NewGuid().ToString('N').Substring(0, 8))@marketlane.local"
-    $register = Get-Status 'POST' "$base/api/auth/register" @{} (@{ email = $customerEmail; password = (New-StrongPassword) } | ConvertTo-Json)
+    $customerPassword = New-StrongPassword
+    $register = Get-Status 'POST' "$base/api/auth/register" @{} (@{ email = $customerEmail; password = $customerPassword } | ConvertTo-Json)
     $customerToken = $null; $customerRole = ''
     if ($register.Code -eq 201) { $json = $register.Content | ConvertFrom-Json; $customerToken = $json.accessToken; $customerRole = $json.role }
     Write-Result 'Customer registration' (($register.Code -eq 201) -and ($customerRole -eq 'Customer')) "HTTP $($register.Code), role '$customerRole' (test user $customerEmail)"
@@ -293,6 +307,75 @@ try {
 
     $anonymous = Get-Status 'GET' "$base/api/admin/users" @{} $null
     Write-Result 'No token -> GET /api/admin/users' ($anonymous.Code -eq 401) "HTTP $($anonymous.Code) (expected 401)"
+
+    # Seller onboarding (Step 2)
+    if ($customerToken -and $adminToken) {
+        $customerAuth = @{ Authorization = "Bearer $customerToken" }
+        $adminAuth = @{ Authorization = "Bearer $adminToken" }
+        $suffix = [guid]::NewGuid().ToString('N').Substring(0, 6)
+        $shopName = "Smoke Test Shop $suffix"
+
+        $mine = Get-Status 'GET' "$base/api/sellers/applications/me" $customerAuth $null
+        Write-Result 'Seller: no application yet' ($mine.Code -eq 404) "HTTP $($mine.Code) (expected 404)"
+
+        $tooShort = Get-Status 'POST' "$base/api/sellers/applications" $customerAuth (@{ shopName = 'ab'; description = '' } | ConvertTo-Json)
+        Write-Result 'Seller: too-short shop name rejected' ($tooShort.Code -eq 400) "HTTP $($tooShort.Code) (expected 400)"
+
+        $apply = Get-Status 'POST' "$base/api/sellers/applications" $customerAuth (@{ shopName = $shopName; description = 'Created by the setup smoke test.' } | ConvertTo-Json)
+        $applicationId = $null; $applyStatus = ''
+        if ($apply.Code -eq 201) { $json = $apply.Content | ConvertFrom-Json; $applicationId = $json.id; $applyStatus = $json.status }
+        Write-Result 'Seller: customer applies' (($apply.Code -eq 201) -and ($applyStatus -eq 'Pending')) "HTTP $($apply.Code), status '$applyStatus'"
+
+        $again = Get-Status 'POST' "$base/api/sellers/applications" $customerAuth (@{ shopName = "$shopName 2"; description = '' } | ConvertTo-Json)
+        Write-Result 'Seller: second application blocked' ($again.Code -eq 409) "HTTP $($again.Code) (expected 409)"
+
+        $customerList = Get-Status 'GET' "$base/api/admin/seller-applications" $customerAuth $null
+        Write-Result 'Seller: customer cannot list applications' ($customerList.Code -eq 403) "HTTP $($customerList.Code) (expected 403)"
+
+        $pending = Get-Status 'GET' "$base/api/admin/seller-applications?status=Pending" $adminAuth $null
+        $listed = ($pending.Code -eq 200) -and ($pending.Content -match [regex]::Escape("$applicationId"))
+        Write-Result 'Seller: admin sees pending application' $listed "HTTP $($pending.Code)"
+
+        if ($applicationId) {
+            $customerApprove = Get-Status 'POST' "$base/api/admin/seller-applications/$applicationId/approve" $customerAuth '{}'
+            Write-Result 'Seller: customer cannot approve' ($customerApprove.Code -eq 403) "HTTP $($customerApprove.Code) (expected 403)"
+
+            $approve = Get-Status 'POST' "$base/api/admin/seller-applications/$applicationId/approve" $adminAuth '{}'
+            $approvedStatus = ''; if ($approve.Code -eq 200) { $approvedStatus = ($approve.Content | ConvertFrom-Json).status }
+            Write-Result 'Seller: admin approves' (($approve.Code -eq 200) -and ($approvedStatus -eq 'Approved')) "HTTP $($approve.Code), status '$approvedStatus'"
+
+            $approveTwice = Get-Status 'POST' "$base/api/admin/seller-applications/$applicationId/approve" $adminAuth '{}'
+            Write-Result 'Seller: cannot approve twice' ($approveTwice.Code -eq 409) "HTTP $($approveTwice.Code) (expected 409)"
+
+            $relogin = Get-Status 'POST' "$base/api/auth/login" @{} (@{ email = $customerEmail; password = $customerPassword } | ConvertTo-Json)
+            $newRole = ''; if ($relogin.Code -eq 200) { $newRole = ($relogin.Content | ConvertFrom-Json).role }
+            Write-Result 'Seller: role is Seller after signing in again' ($newRole -eq 'Seller') "role '$newRole'"
+        }
+
+        # Reject and resubmit flow with a second customer
+        $secondEmail = "smoketest-$([guid]::NewGuid().ToString('N').Substring(0, 8))@marketlane.local"
+        $second = Get-Status 'POST' "$base/api/auth/register" @{} (@{ email = $secondEmail; password = (New-StrongPassword) } | ConvertTo-Json)
+        if ($second.Code -eq 201) {
+            $secondAuth = @{ Authorization = "Bearer $(($second.Content | ConvertFrom-Json).accessToken)" }
+            $duplicate = Get-Status 'POST' "$base/api/sellers/applications" $secondAuth (@{ shopName = $shopName.ToUpperInvariant(); description = '' } | ConvertTo-Json)
+            Write-Result 'Seller: duplicate shop name blocked (any case)' ($duplicate.Code -eq 409) "HTTP $($duplicate.Code) (expected 409)"
+
+            $secondApply = Get-Status 'POST' "$base/api/sellers/applications" $secondAuth (@{ shopName = "Second Smoke Shop $suffix"; description = '' } | ConvertTo-Json)
+            $secondId = $null; if ($secondApply.Code -eq 201) { $secondId = ($secondApply.Content | ConvertFrom-Json).id }
+            if ($secondId) {
+                $noReason = Get-Status 'POST' "$base/api/admin/seller-applications/$secondId/reject" $adminAuth (@{ reason = '' } | ConvertTo-Json)
+                Write-Result 'Seller: reject needs a reason' ($noReason.Code -eq 400) "HTTP $($noReason.Code) (expected 400)"
+
+                $reject = Get-Status 'POST' "$base/api/admin/seller-applications/$secondId/reject" $adminAuth (@{ reason = 'Please describe what you sell.' } | ConvertTo-Json)
+                $rejectedStatus = ''; if ($reject.Code -eq 200) { $rejectedStatus = ($reject.Content | ConvertFrom-Json).status }
+                Write-Result 'Seller: admin rejects with reason' ($rejectedStatus -eq 'Rejected') "HTTP $($reject.Code), status '$rejectedStatus'"
+
+                $resubmit = Get-Status 'POST' "$base/api/sellers/applications" $secondAuth (@{ shopName = "Second Smoke Shop $suffix"; description = 'Handmade ceramics.' } | ConvertTo-Json)
+                $resubmitStatus = ''; if ($resubmit.Code -eq 201) { $resubmitStatus = ($resubmit.Content | ConvertFrom-Json).status }
+                Write-Result 'Seller: rejected applicant can resubmit' ($resubmitStatus -eq 'Pending') "HTTP $($resubmit.Code), status '$resubmitStatus'"
+            }
+        }
+    }
 }
 catch {
     Write-Result 'Setup' $false $_.Exception.Message

@@ -39,6 +39,8 @@ public static class DevelopmentAdminSeeder
             {
                 if (existing.Role != Roles.Admin)
                     logger.LogWarning("Development admin email {Email} already belongs to a {Role} account; it was not changed.", existing.Email, existing.Role);
+                else
+                    logger.LogInformation("Development admin {Email} already exists.", existing.Email);
                 return;
             }
 

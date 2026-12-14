@@ -1,0 +1,53 @@
+<main class="page">
+  <header><a class="brand" routerLink="/">Marketlane</a><span class="badge">Admin</span></header>
+
+  <section class="heading">
+    <p class="eyebrow">ADMIN · SELLER APPLICATIONS</p>
+    <h1>Review new shops</h1>
+    <nav class="filters" aria-label="Filter by status">
+      @for (filter of filters; track filter.label) {
+        <button type="button" [class.active]="status() === filter.value" (click)="setFilter(filter.value)">{{ filter.label }}</button>
+      }
+    </nav>
+  </section>
+
+  @if (errorMessage()) { <div class="form-error" role="alert">{{ errorMessage() }}</div> }
+
+  @if (applications() === undefined) {
+    <p class="empty">Loading…</p>
+  } @else if (applications()!.length === 0) {
+    <p class="empty">No applications here.</p>
+  } @else {
+    <ul class="list">
+      @for (application of applications(); track application.id) {
+        <li class="item">
+          <div class="item-main">
+            <div class="item-title"><h2>{{ application.shopName }}</h2><span class="status" [class]="'status ' + application.status.toLowerCase()">{{ application.status }}</span></div>
+            <p class="meta">{{ application.email }} · applied {{ application.appliedAt | date:'medium' }}</p>
+            @if (application.description) { <p class="description">{{ application.description }}</p> }
+            @if (application.rejectionReason) { <p class="reason">Rejection reason: {{ application.rejectionReason }}</p> }
+          </div>
+
+          @if (application.status === 'Pending') {
+            <div class="actions">
+              @if (rejectingId() === application.id) {
+                <label [for]="'reason-' + application.id">Reason (shown to the applicant)</label>
+                <textarea [id]="'reason-' + application.id" rows="3" [formControl]="reason"></textarea>
+                @if (reason.touched && reason.invalid) { <span class="field-error">Enter a reason (max 500 characters).</span> }
+                <div class="buttons">
+                  <button type="button" class="danger" [disabled]="busyId() === application.id" (click)="confirmReject(application)">Confirm reject</button>
+                  <button type="button" class="ghost" (click)="rejectingId.set(null)">Cancel</button>
+                </div>
+              } @else {
+                <div class="buttons">
+                  <button type="button" class="approve" [disabled]="busyId() === application.id" (click)="approve(application)">Approve</button>
+                  <button type="button" class="ghost" [disabled]="busyId() === application.id" (click)="startReject(application)">Reject…</button>
+                </div>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</main>

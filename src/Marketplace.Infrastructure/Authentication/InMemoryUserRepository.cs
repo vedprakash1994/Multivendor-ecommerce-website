@@ -8,6 +8,12 @@ public sealed class InMemoryUserRepository : IUserRepository
 {
     private readonly ConcurrentDictionary<string, MarketplaceUser> _users = new(StringComparer.OrdinalIgnoreCase);
 
+    public Task<MarketplaceUser?> FindByIdAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_users.Values.SingleOrDefault(user => user.Id == userId));
+    }
+
     public Task<MarketplaceUser?> FindByEmailAsync(string email, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

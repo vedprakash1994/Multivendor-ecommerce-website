@@ -5,9 +5,11 @@
       <a routerLink="/">Shop</a>
       @if (auth.isAuthenticated()) {
         <a routerLink="/account">My account</a>
+        @if (auth.isAdmin()) { <a class="nav-cta" routerLink="/admin/seller-applications">Review shops</a> }
+        @else if (!auth.isSeller()) { <a class="nav-cta" routerLink="/become-seller">Open your shop</a> }
       } @else {
         <a routerLink="/sign-in">Sign in</a>
-        <a class="nav-cta" routerLink="/register">Open your shop</a>
+        <a class="nav-cta" routerLink="/register" [queryParams]="{ next: '/become-seller' }">Open your shop</a>
       }
     </nav>
   </header>
