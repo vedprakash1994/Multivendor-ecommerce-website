@@ -32,3 +32,8 @@ tr.inactive td { color: var(--muted); } tr.inactive strong { color: var(--muted)
 .empty-card { display: grid; justify-items: center; gap: 12px; padding: 48px; border: 1px dashed #d8d6cc; background: #fff; color: var(--muted); font-size: 13px; }
 @media (max-width: 760px) { .page { padding: 0 16px 40px; } .row { grid-template-columns: 1fr; } table, thead, tbody, tr, td { display: block; } thead { display: none; } tr { border-bottom: 1px solid var(--line); } td { border: 0; padding: 8px 14px; } .num { text-align: left; } .actions { justify-content: flex-start; } }
 .category { display: inline-block; margin-top: 4px; color: var(--copper); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ai-box { display: grid; gap: 8px; margin: 6px 0; padding: 14px 16px; border: 1px dashed #cfd8cf; border-radius: 2px; background: #f7faf6; }
+.ai-box legend { padding: 0 6px; color: var(--forest); font-size: 12px; font-weight: 700; }
+.ai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .ai-row select { width: auto; } .inline { margin: 0; }
+.hint { color: var(--muted); font-size: 11px; }
+.highlights { margin: 0; padding-left: 18px; color: var(--ink); font-size: 12px; }

@@ -1,6 +1,6 @@
 namespace Marketplace.Application.Common;
 
-public enum ServiceError { None, Invalid, NotFound, Forbidden, Conflict }
+public enum ServiceError { None, Invalid, NotFound, Forbidden, Conflict, Unavailable }
 
 /// <summary>
 /// The outcome of a use case: either a value, or an expected failure with a message.

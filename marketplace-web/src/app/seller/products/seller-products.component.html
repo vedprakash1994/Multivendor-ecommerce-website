@@ -30,6 +30,20 @@
       </select>
       @if (form.controls.categoryId.touched && form.controls.categoryId.invalid) { <span class="field-error">Choose a category.</span> }
 
+      <fieldset class="ai-box">
+        <legend>Write the description with AI <span class="optional">(runs on a local model)</span></legend>
+        <label for="ai-notes">Notes for the AI <span class="optional">(facts only: material, size, how it's made)</span></label>
+        <input id="ai-notes" [formControl]="aiNotes" maxlength="500" placeholder="e.g. hand-thrown stoneware, 350 ml, dishwasher safe" />
+        <div class="ai-row">
+          <label class="inline" for="ai-tone">Tone</label>
+          <select id="ai-tone" [formControl]="aiTone"><option value="warm">Warm</option><option value="professional">Professional</option><option value="playful">Playful</option></select>
+          <button type="button" class="ghost" [disabled]="!canSuggest()" (click)="suggestDescription()">{{ aiBusy() ? 'Writing… (can take up to a minute)' : 'Suggest with AI' }}</button>
+        </div>
+        @if (!form.controls.name.valid || !form.controls.categoryId.valid) { <span class="hint">Enter a name and choose a category first.</span> }
+        @if (aiMessage()) { <span class="hint" role="status">{{ aiMessage() }}</span> }
+        @if (aiHighlights().length) { <ul class="highlights">@for (item of aiHighlights(); track item) { <li>{{ item }}</li> }</ul> }
+      </fieldset>
+
       <label for="product-description">Description <span class="optional">(optional)</span></label>
       <textarea id="product-description" rows="4" formControlName="description" [maxlength]="limits.descriptionMax"></textarea>
 

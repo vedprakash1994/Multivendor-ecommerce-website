@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Marketplace.Api.Authorization;
+using Marketplace.Api.Extensions;
+using Marketplace.Application.Ai;
 using Marketplace.Api.Development;
 using Marketplace.Application.Authentication;
 using Marketplace.Application.Carts;
@@ -24,7 +26,9 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
+using OllamaSharp;
 
 var builder = WebApplication.CreateBuilder(args);
 var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>() ?? new JwtSettings();
@@ -84,6 +88,19 @@ builder.Services.AddScoped<IOrderRepository, SqlOrderRepository>();
 builder.Services.AddScoped<CartService>();
 builder.Services.AddScoped<CheckoutService>();
 builder.Services.AddScoped<OrderService>();
+
+// AI: the app depends only on IChatClient. Ollama runs locally; Azure OpenAI later = a different line here.
+var ai = builder.Configuration.GetSection("Ai");
+builder.Services.AddChatClient(_ => (IChatClient)new OllamaApiClient(
+        new HttpClient
+        {
+            BaseAddress = new Uri(ai["Ollama:Endpoint"] ?? "http://localhost:11434"),
+            Timeout = TimeSpan.FromSeconds(ai.GetValue("TimeoutSeconds", 120))
+        },
+        ai["Ollama:Model"] ?? "llama3.2:3b"))
+    .UseLogging();
+builder.Services.AddScoped<ProductDescriptionWriter>();
+builder.Services.AddAiRateLimit(ai.GetValue("RequestsPerMinute", 10));
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCors(options => options.AddPolicy("Angular", policy =>
@@ -95,6 +112,7 @@ if (!app.Environment.IsDevelopment())
 app.UseCors("Angular");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 await app.SeedDevelopmentAdminAsync();
 app.Run();

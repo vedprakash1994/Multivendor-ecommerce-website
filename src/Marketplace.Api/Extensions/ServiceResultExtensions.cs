@@ -14,6 +14,7 @@ public static class ServiceResultExtensions
             ServiceError.NotFound => new NotFoundObjectResult(new { message = result.Message }),
             ServiceError.Forbidden => new ObjectResult(new { message = result.Message }) { StatusCode = StatusCodes.Status403Forbidden },
             ServiceError.Conflict => new ConflictObjectResult(new { message = result.Message }),
+            ServiceError.Unavailable => new ObjectResult(new { message = result.Message }) { StatusCode = StatusCodes.Status503ServiceUnavailable },
             _ => new StatusCodeResult(StatusCodes.Status500InternalServerError)
         };
 }

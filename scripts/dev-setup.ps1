@@ -148,6 +148,7 @@ try {
     $sqlPort = Select-HostPort 'MSSQL_PORT' 1433 'marketlane-sql' 1433 $dotenv $envFile
     $rabbitPort = Select-HostPort 'RABBITMQ_PORT' 5672 'marketlane-rabbitmq' 5672 $dotenv $envFile
     $null = Select-HostPort 'RABBITMQ_MANAGEMENT_PORT' 15672 'marketlane-rabbitmq' 15672 $dotenv $envFile
+    $ollamaPort = Select-HostPort 'OLLAMA_PORT' 11434 'marketlane-ollama' 11434 $dotenv $envFile
     Write-Step "Starting SQL Server (port $sqlPort) and RabbitMQ (port $rabbitPort) containers"
     $compose = Invoke-Logged docker @('compose', 'up', '-d')
     if ($compose.Code -ne 0) { throw 'docker compose up failed (see log).' }
@@ -180,6 +181,22 @@ try {
         if ($ping.Code -eq 0) { $rabbitReady = $true } else { Start-Sleep -Seconds 5 }
     }
     Write-Result 'RabbitMQ container' $rabbitReady $(if ($rabbitReady) { 'ping ok' } else { 'not ready; API will use the logging publisher' })
+
+    # Local AI model (Ollama). The first run downloads about 2 GB.
+    $aiModel = 'llama3.2:3b'
+    Write-Step 'Waiting for Ollama'
+    $ollamaReady = $false
+    $deadline = (Get-Date).AddMinutes(2)
+    while ((Get-Date) -lt $deadline -and -not $ollamaReady) {
+        $models = Invoke-Logged docker @('exec', 'marketlane-ollama', 'ollama', 'list') -Quiet
+        if ($models.Code -eq 0) { $ollamaReady = $true } else { Start-Sleep -Seconds 3 }
+    }
+    if ($ollamaReady -and $models.Output -notmatch [regex]::Escape($aiModel)) {
+        Write-Step "Downloading AI model $aiModel (about 2 GB, first time only)"
+        $pull = Invoke-Logged docker @('exec', 'marketlane-ollama', 'ollama', 'pull', $aiModel) -Quiet
+        if ($pull.Code -ne 0) { $ollamaReady = $false; Add-Content -Path $log -Value $pull.Output }
+    }
+    Write-Result 'Ollama with local AI model' $ollamaReady $(if ($ollamaReady) { "$aiModel on localhost:$ollamaPort" } else { 'not ready (see log); AI features will return 503' })
 
     $connectionString = "Server=127.0.0.1,$sqlPort;Database=MarketplaceDb;User Id=sa;Password=$sqlPassword;Encrypt=True;TrustServerCertificate=True"
     $env:ConnectionStrings__MarketplaceDb = $connectionString
@@ -214,6 +231,8 @@ try {
         $secrets['RabbitMq:Password'] = $rabbitPassword
         $secrets['RabbitMq:Port'] = "$rabbitPort"
     }
+    $secrets['Ai:Ollama:Endpoint'] = "http://localhost:$ollamaPort"
+    $secrets['Ai:Ollama:Model'] = $aiModel
     $adminEmail = $existing['DevSeed:AdminEmail']
     if (-not $adminEmail) { $adminEmail = 'admin@marketlane.local'; $secrets['DevSeed:AdminEmail'] = $adminEmail }
     $adminPassword = $existing['DevSeed:AdminPassword']
@@ -223,6 +242,30 @@ try {
         if ($set.Code -ne 0) { throw "Could not store user secret $key." }
     }
     Write-Result 'User secrets' $true ("stored: " + (($secrets.Keys) -join ', '))
+
+    # 6b. NuGet packages: add once (latest stable) before anything compiles; include test projects in the solution
+    $testProjects = [ordered]@{
+        'src/Marketplace.Application/Marketplace.Application.csproj' = @('Microsoft.Extensions.AI')
+        'src/Marketplace.Api/Marketplace.Api.csproj' = @('OllamaSharp')
+        'tests/Marketplace.UnitTests/Marketplace.UnitTests.csproj' = @('Microsoft.NET.Test.Sdk', 'xunit.v3', 'xunit.runner.visualstudio')
+        'tests/Marketplace.Api.IntegrationTests/Marketplace.Api.IntegrationTests.csproj' = @('Microsoft.NET.Test.Sdk', 'xunit.v3', 'xunit.runner.visualstudio', 'Microsoft.AspNetCore.Mvc.Testing')
+    }
+    $solutionProjects = (Invoke-Logged dotnet @('sln', 'Marketplace.sln', 'list') -Quiet).Output
+    foreach ($project in $testProjects.Keys) {
+        if (-not (Test-Path $project)) { continue }
+        $projectXml = Get-Content $project -Raw
+        foreach ($package in $testProjects[$project]) {
+            if ($projectXml -notmatch ('Include="' + [regex]::Escape($package) + '"')) {
+                Write-Step "Adding $package to $(Split-Path $project -Leaf)"
+                $addPackage = Invoke-Logged dotnet @('add', $project, 'package', $package)
+                if ($addPackage.Code -ne 0) { throw "Could not add $package to $project." }
+            }
+        }
+        if ($solutionProjects -notmatch [regex]::Escape((Split-Path $project -Leaf))) {
+            Write-Step "Adding $(Split-Path $project -Leaf) to the solution"
+            Invoke-Logged dotnet @('sln', 'Marketplace.sln', 'add', $project) | Out-Null
+        }
+    }
 
     # 7. Database schema
     Write-Step 'Applying EF Core migrations'
@@ -243,28 +286,6 @@ try {
     Write-Result 'Database migrations' $true 'MarketplaceDb is up to date'
     $pendingModel = Invoke-Logged dotnet (@('ef', 'migrations', 'has-pending-model-changes') + $efProject)
     Write-Result 'Model matches migrations' ($pendingModel.Code -eq 0) $(if ($pendingModel.Code -eq 0) { 'no pending model changes' } else { 'model changed without a migration (see log)' })
-
-    # 8. Test projects: add NuGet packages once (latest stable) and include them in the solution
-    $testProjects = [ordered]@{
-        'tests/Marketplace.UnitTests/Marketplace.UnitTests.csproj' = @('Microsoft.NET.Test.Sdk', 'xunit.v3', 'xunit.runner.visualstudio')
-        'tests/Marketplace.Api.IntegrationTests/Marketplace.Api.IntegrationTests.csproj' = @('Microsoft.NET.Test.Sdk', 'xunit.v3', 'xunit.runner.visualstudio', 'Microsoft.AspNetCore.Mvc.Testing')
-    }
-    $solutionProjects = (Invoke-Logged dotnet @('sln', 'Marketplace.sln', 'list') -Quiet).Output
-    foreach ($project in $testProjects.Keys) {
-        if (-not (Test-Path $project)) { continue }
-        $projectXml = Get-Content $project -Raw
-        foreach ($package in $testProjects[$project]) {
-            if ($projectXml -notmatch ('Include="' + [regex]::Escape($package) + '"')) {
-                Write-Step "Adding $package to $(Split-Path $project -Leaf)"
-                $addPackage = Invoke-Logged dotnet @('add', $project, 'package', $package)
-                if ($addPackage.Code -ne 0) { throw "Could not add $package to $project." }
-            }
-        }
-        if ($solutionProjects -notmatch [regex]::Escape((Split-Path $project -Leaf))) {
-            Write-Step "Adding $(Split-Path $project -Leaf) to the solution"
-            Invoke-Logged dotnet @('sln', 'Marketplace.sln', 'add', $project) | Out-Null
-        }
-    }
 
     # 9. Build
     Write-Step 'Building the .NET solution'
@@ -466,6 +487,19 @@ try {
                 $show = Get-Status 'POST' "$productsUrl/$productId/activate" $sellerAuth '{}'
                 $isActive = $false; if ($show.Code -eq 200) { $isActive = ($show.Content | ConvertFrom-Json).isActive }
                 Write-Result 'Products: seller can show it again' (($show.Code -eq 200) -and $isActive) "HTTP $($show.Code)"
+
+                # AI description writer against the REAL local model (slow on CPU: up to ~2 minutes the first time).
+                $aiBody = '{"productName":"Stoneware mug","categoryId":"c0000000-0000-0000-0000-000000000002","notes":"hand-thrown, 350 ml, speckled glaze, dishwasher safe","tone":"warm"}'
+                $aiWatch = [System.Diagnostics.Stopwatch]::StartNew()
+                $aiResponse = Get-Status 'POST' "$base/api/seller/ai/product-description" $sellerAuth $aiBody
+                $aiWatch.Stop()
+                if ($ollamaReady) {
+                    $aiText = ''; if ($aiResponse.Code -eq 200) { $aiText = ($aiResponse.Content | ConvertFrom-Json).description }
+                    Write-Result 'AI: description from the local model' (($aiResponse.Code -eq 200) -and ($aiText.Length -ge 40)) "HTTP $($aiResponse.Code) in $([int]$aiWatch.Elapsed.TotalSeconds) s, $($aiText.Length) characters"
+                    if ($aiText) { Add-Content -Path $log -Value "AI sample description: $aiText" }
+                } else {
+                    Write-Result 'AI: friendly 503 when the model is down' ($aiResponse.Code -eq 503) "HTTP $($aiResponse.Code)"
+                }
 
                 $noCategory = Get-Status 'POST' $productsUrl $sellerAuth '{"name":"No category","description":"","price":5,"stockQuantity":1}'
                 Write-Result 'Products: category is required' ($noCategory.Code -eq 400) "HTTP $($noCategory.Code) (expected 400)"

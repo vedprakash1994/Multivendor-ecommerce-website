@@ -4,6 +4,7 @@ using Marketplace.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.AI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,6 +27,8 @@ public sealed class MarketplaceApiFactory : WebApplicationFactory<Program>, IAsy
         ?? @"Server=(localdb)\MSSQLLocalDB;Database=MarketplaceDb_Tests;Trusted_Connection=True;TrustServerCertificate=True";
 
     public RecordingMessagePublisher Messages { get; } = new();
+    /// <summary>The AI model is faked in tests: fast, free, and able to simulate failures.</summary>
+    public ScriptedChatClient Ai { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -50,6 +53,8 @@ public sealed class MarketplaceApiFactory : WebApplicationFactory<Program>, IAsy
         builder.UseEnvironment("Development");
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<IChatClient>();
+            services.AddSingleton<IChatClient>(Ai);
             services.RemoveAll<IMessagePublisher>();
             services.AddSingleton<IMessagePublisher>(Messages);
             // No RabbitMQ consumers in tests: remove every RabbitMqConsumer<T> background service.
@@ -77,4 +82,20 @@ public sealed class RecordingMessagePublisher : IMessagePublisher
         lock (_messages) _messages.Add(message);
         return Task.CompletedTask;
     }
+}
+
+public sealed class ScriptedChatClient : IChatClient
+{
+    public string Reply { get; set; } = """{"description":"A sturdy everyday mug.","highlights":["Hand-thrown","Holds 350 ml"]}""";
+    public bool Fail { get; set; }
+
+    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+        Fail ? throw new HttpRequestException("Model offline")
+             : Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, Reply)));
+
+    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public object? GetService(Type serviceType, object? serviceKey = null) => null;
+    public void Dispose() { }
 }
