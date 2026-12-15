@@ -9,8 +9,7 @@ import { CartService } from './cart.service';
   selector: 'app-cart',
   standalone: true,
   imports: [CurrencyPipe, RouterLink],
-  templateUrl: './cart.component.html',
-  styleUrl: './cart.component.scss'
+  templateUrl: './cart.component.html'
 })
 export class CartComponent implements OnInit {
   readonly cartService = inject(CartService);

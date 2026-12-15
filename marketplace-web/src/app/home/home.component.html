@@ -1,115 +1,148 @@
-<main class="page">
-  <header class="topbar">
+<main class="container-xl px-4 px-lg-5">
+  <header class="navbar navbar-expand py-3 border-bottom">
     <a class="brand" routerLink="/">Marketlane</a>
-    <nav aria-label="Main navigation">
-      <a routerLink="/">Shop</a>
-      <a routerLink="/assistant">Ask Marketlane</a>
+    <nav class="navbar-nav ms-auto flex-wrap justify-content-end align-items-center column-gap-4 row-gap-2 small" aria-label="Main navigation">
+      <a class="nav-link text-body p-0" routerLink="/">Shop</a>
+      <a class="nav-link text-body p-0" routerLink="/assistant">Ask Marketlane</a>
       @if (auth.isAuthenticated()) {
-        <a routerLink="/cart">Cart @if (cart.itemCount()) { <span class="badge">{{ cart.itemCount() }}</span> }</a>
-        <a routerLink="/orders">Orders</a>
-        <a routerLink="/account">My account</a>
-        @if (auth.isAdmin()) { <a class="nav-cta" routerLink="/admin/seller-applications">Review shops</a> }
-        @else if (auth.isSeller()) { <a class="nav-cta" routerLink="/seller/products">My shop</a> }
-        @else { <a class="nav-cta" routerLink="/become-seller">Open your shop</a> }
+        <a class="nav-link text-body p-0" routerLink="/cart">Cart @if (cart.itemCount()) { <span class="badge rounded-pill text-bg-copper ms-1">{{ cart.itemCount() }}</span> }</a>
+        <a class="nav-link text-body p-0" routerLink="/orders">Orders</a>
+        <a class="nav-link text-body p-0" routerLink="/account">My account</a>
+        @if (auth.isAdmin()) { <a class="btn btn-outline-primary btn-sm" routerLink="/admin/seller-applications">Review shops</a> }
+        @else if (auth.isSeller()) { <a class="btn btn-outline-primary btn-sm" routerLink="/seller/products">My shop</a> }
+        @else { <a class="btn btn-outline-primary btn-sm" routerLink="/become-seller">Open your shop</a> }
       } @else {
-        <a routerLink="/sign-in">Sign in</a>
-        <a class="nav-cta" routerLink="/register" [queryParams]="{ next: '/become-seller' }">Open your shop</a>
+        <a class="nav-link text-body p-0" routerLink="/sign-in">Sign in</a>
+        <a class="btn btn-outline-primary btn-sm" routerLink="/register" [queryParams]="{ next: '/become-seller' }">Open your shop</a>
       }
     </nav>
   </header>
 
-  <section class="hero">
-    <div class="hero-copy">
+  <section class="row g-4 g-lg-5 align-items-center py-5">
+    <div class="col-md-6 ps-lg-5">
       <p class="eyebrow">A MARKETPLACE FOR THE MADE-WELL</p>
-      <h1>Good things<br>come from<br><em>good makers.</em></h1>
-      <p class="hero-description">Meet independent shops and find pieces with a story behind them.</p>
-      <a class="hero-cta" href="#catalog">Explore the collection <span aria-hidden="true">↘</span></a>
+      <h1 class="display-2 lh-1 my-4">Good things<br>come from<br><em class="text-copper">good makers.</em></h1>
+      <p class="fs-6 lh-lg text-body-secondary" style="max-width: 360px">Meet independent shops and find pieces with a story behind them.</p>
+      <a class="d-inline-flex gap-3 align-items-center mt-3 pb-2 border-bottom border-primary text-decoration-none" href="#catalog">Explore the collection <span class="fs-5" aria-hidden="true">↘</span></a>
     </div>
-    <div class="hero-art" aria-label="Illustration of a handmade ceramic vase and leaves" role="img">
-      <div class="sun"></div><div class="leaf leaf-one"></div><div class="leaf leaf-two"></div><div class="vase"></div>
-      <span class="art-note">Made slowly.<br>Loved for years.</span>
+    <div class="col-md-6">
+      <div class="hero-art" aria-label="Illustration of a handmade ceramic vase and leaves" role="img">
+        <div class="sun"></div><div class="leaf leaf-one"></div><div class="leaf leaf-two"></div><div class="vase"></div>
+        <span class="position-absolute bottom-0 end-0 m-4 text-end text-primary font-serif fs-5 lh-sm">Made slowly.<br>Loved for years.</span>
+      </div>
     </div>
   </section>
 
-  <section class="catalog" id="catalog">
-    <div class="section-heading">
-      <div><p class="eyebrow">THE MARKETPLACE</p><h2>Worth discovering</h2></div>
-      <p>Thoughtful goods from independent sellers.</p>
+  <section class="border-top pt-5 pb-5 mb-4" id="catalog">
+    <div class="d-sm-flex align-items-end justify-content-between mb-4">
+      <div><p class="eyebrow">THE MARKETPLACE</p><h2 class="display-6 mt-2 mb-0">Worth discovering</h2></div>
+      <p class="small text-body-secondary mt-2 mb-0">Thoughtful goods from independent sellers.</p>
     </div>
-    <form class="ask" (submit)="$event.preventDefault(); ask()" aria-label="Ask in your own words">
-      <label for="ask-input" class="ask-label">Ask in your own words <span>AI</span></label>
-      <div class="ask-row">
-        <input id="ask-input" [formControl]="askControl" maxlength="200" placeholder="e.g. a gift under 2000 for a coffee lover" />
-        <button type="submit" [disabled]="asking() || askControl.value.trim().length < 2">{{ asking() ? 'Thinking…' : 'Ask' }}</button>
+
+    <form class="card card-body bg-primary-subtle bg-opacity-25 border-primary-subtle d-grid gap-2 mb-4" (submit)="$event.preventDefault(); ask()" aria-label="Ask in your own words">
+      <label for="ask-input" class="form-label small fw-bold text-primary mb-0">Ask in your own words <span class="badge text-bg-primary ms-1">AI</span></label>
+      <div class="input-group">
+        <input id="ask-input" class="form-control" [formControl]="askControl" maxlength="200" placeholder="e.g. a gift under 2000 for a coffee lover" />
+        <button type="submit" class="btn btn-primary px-4" [disabled]="asking() || askControl.value.trim().length < 2">{{ asking() ? 'Thinking…' : 'Ask' }}</button>
       </div>
       @if (askResult(); as result) {
-        <p class="ask-summary" role="status">
+        <p class="d-flex flex-wrap align-items-center gap-2 small mb-0" role="status">
           @if (result.aiUsed) { Understood: <strong>{{ describe(result) }}</strong>. Adjust the filters below if needed. }
-          @for (note of result.notes; track note) { <span class="ask-note">{{ note }}</span> }
-          <button type="button" class="link-button" (click)="clearAsk()">Clear</button>
+          @for (note of result.notes; track note) { <span class="text-body-secondary">{{ note }}</span> }
+          <button type="button" class="btn btn-link btn-sm p-0" (click)="clearAsk()">Clear</button>
         </p>
       }
-      @if (askError()) { <p class="ask-summary error" role="alert">{{ askError() }}</p> }
+      @if (askError()) { <p class="small text-danger mb-0" role="alert">{{ askError() }}</p> }
     </form>
 
-    <form class="filters" [formGroup]="filters" aria-label="Filter products">
-      <label class="search-box"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search products or shops</span><input type="search" formControlName="search" maxlength="100" placeholder="Search products or shops" /></label>
-      <label class="field"><span>Category</span>
-        <select formControlName="categoryId">
+    <form class="row g-3 align-items-end mb-3" [formGroup]="filters" aria-label="Filter products">
+      <div class="col-12 col-lg">
+        <label class="input-group">
+          <span class="input-group-text bg-white text-primary fs-5 py-0" aria-hidden="true">⌕</span>
+          <span class="visually-hidden">Search products or shops</span>
+          <input type="search" class="form-control" formControlName="search" maxlength="100" placeholder="Search products or shops" />
+        </label>
+      </div>
+      <label class="col-6 col-md-auto">
+        <span class="form-label d-block small fw-bold text-uppercase text-body-secondary mb-1">Category</span>
+        <select class="form-select" formControlName="categoryId">
           <option value="">All categories</option>
           @for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }} ({{ category.productCount }})</option> }
         </select>
       </label>
-      <label class="field price"><span>Min price</span><input inputmode="decimal" formControlName="minPrice" placeholder="0" /></label>
-      <label class="field price"><span>Max price</span><input inputmode="decimal" formControlName="maxPrice" placeholder="Any" /></label>
-      <label class="field"><span>Sort by</span>
-        <select formControlName="sort">@for (option of sortOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select>
+      <label class="col-3 col-md-auto">
+        <span class="form-label d-block small fw-bold text-uppercase text-body-secondary mb-1">Min price</span>
+        <input class="form-control" style="width: 96px" inputmode="decimal" formControlName="minPrice" placeholder="0" />
       </label>
-      <label class="check"><input type="checkbox" formControlName="inStock" /> In stock only</label>
+      <label class="col-3 col-md-auto">
+        <span class="form-label d-block small fw-bold text-uppercase text-body-secondary mb-1">Max price</span>
+        <input class="form-control" style="width: 96px" inputmode="decimal" formControlName="maxPrice" placeholder="Any" />
+      </label>
+      <label class="col-6 col-md-auto">
+        <span class="form-label d-block small fw-bold text-uppercase text-body-secondary mb-1">Sort by</span>
+        <select class="form-select" formControlName="sort">@for (option of sortOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select>
+      </label>
+      <div class="col-6 col-md-auto">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="in-stock" formControlName="inStock" />
+          <label class="form-check-label" for="in-stock">In stock only</label>
+        </div>
+      </div>
     </form>
 
     @if (state(); as current) {
       @if (current.status === 'loading') {
-        <div class="empty-state"><span>✳</span><p>Finding good things…</p></div>
+        <div class="d-grid justify-content-center text-center gap-2 py-5 text-body-secondary"><span class="fs-3 text-copper">✳</span><p class="mb-0">Finding good things…</p></div>
       } @else if (current.status === 'error') {
-        <div class="empty-state" role="alert"><span>!</span><p>The catalog could not be loaded. Check your filters and try again.</p></div>
+        <div class="d-grid justify-content-center text-center gap-2 py-5 text-body-secondary" role="alert"><span class="fs-3 text-copper">!</span><p class="mb-0">The catalog could not be loaded. Check your filters and try again.</p></div>
       } @else if (current.status === 'ready') {
-          <div class="results-bar">
-            <p>{{ current.result.totalCount }} {{ current.result.totalCount === 1 ? 'product' : 'products' }}</p>
-            @if (hasFilters()) { <button type="button" class="link-button" (click)="clearFilters()">Clear filters</button> }
+          <div class="d-flex justify-content-between align-items-center mb-3 small text-body-secondary">
+            <p class="mb-0">{{ current.result.totalCount }} {{ current.result.totalCount === 1 ? 'product' : 'products' }}</p>
+            @if (hasFilters()) { <button type="button" class="btn btn-link btn-sm p-0" (click)="clearFilters()">Clear filters</button> }
           </div>
           @if (current.result.items.length) {
-            <div class="grid">
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
               @for (product of current.result.items; track product.id; let index = $index) {
-                <article class="card">
-                  <div class="product-art" [class.warm-art]="index % 2 === 1"><span aria-hidden="true">✳</span><span class="category-tag">{{ product.categoryName }}</span></div>
-                  <div class="card-info"><div><p class="seller-label">{{ product.shopName }}</p><h3>{{ product.name }}</h3></div>
-                    <div class="price-row"><strong>{{ product.price | currency }}</strong><span>{{ product.stockQuantity > 0 ? product.stockQuantity + ' available' : 'Sold out' }}</span></div>
-                  </div>
-                  <div class="card-actions">
-                    <button type="button" [disabled]="product.stockQuantity === 0 || addingId() === product.id" (click)="addToCart(product)">
-                      {{ product.stockQuantity === 0 ? 'Sold out' : (addingId() === product.id ? 'Adding…' : 'Add to cart') }}
-                    </button>
-                    @if (cartMessage(); as message) { @if (message.productId === product.id) {
-                      <span [class.error]="message.error" role="status">{{ message.text }} @if (!message.error) { <a routerLink="/cart">View cart</a> }</span>
-                    } }
-                  </div>
-                </article>
+                <div class="col">
+                  <article class="card h-100">
+                    <div class="position-relative d-flex align-items-center justify-content-center display-3"
+                         style="height: 255px"
+                         [class.bg-success-subtle]="index % 2 === 0" [class.text-success]="index % 2 === 0"
+                         [class.bg-warning-subtle]="index % 2 === 1" [class.text-copper]="index % 2 === 1">
+                      <span aria-hidden="true">✳</span>
+                      <span class="badge bg-white bg-opacity-75 text-primary text-uppercase position-absolute top-0 start-0 m-3">{{ product.categoryName }}</span>
+                    </div>
+                    <div class="card-body d-flex justify-content-between align-items-end gap-2">
+                      <div><p class="eyebrow mb-1">{{ product.shopName }}</p><h3 class="h5 text-body mb-0">{{ product.name }}</h3></div>
+                      <div class="d-grid justify-items-end text-end gap-1 text-nowrap"><strong class="text-primary">{{ product.price | currency }}</strong><span class="small text-body-secondary">{{ product.stockQuantity > 0 ? product.stockQuantity + ' available' : 'Sold out' }}</span></div>
+                    </div>
+                    <div class="card-footer bg-transparent border-0 d-grid gap-2 pt-0 pb-3">
+                      <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="product.stockQuantity === 0 || addingId() === product.id" (click)="addToCart(product)">
+                        {{ product.stockQuantity === 0 ? 'Sold out' : (addingId() === product.id ? 'Adding…' : 'Add to cart') }}
+                      </button>
+                      @if (cartMessage(); as message) { @if (message.productId === product.id) {
+                        <span class="small" [class.text-success]="!message.error" [class.text-danger]="message.error" role="status">{{ message.text }} @if (!message.error) { <a routerLink="/cart">View cart</a> }</span>
+                      } }
+                    </div>
+                  </article>
+                </div>
               }
             </div>
             @if (current.result.totalPages > 1) {
-              <nav class="pager" aria-label="Pages">
-                <button type="button" [disabled]="current.result.page <= 1" (click)="goToPage(current.result.page - 1)">← Previous</button>
+              <nav class="d-flex justify-content-center align-items-center gap-3 mt-5 small text-body-secondary" aria-label="Pages">
+                <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="current.result.page <= 1" (click)="goToPage(current.result.page - 1)">← Previous</button>
                 <span>Page {{ current.result.page }} of {{ current.result.totalPages }}</span>
-                <button type="button" [disabled]="current.result.page >= current.result.totalPages" (click)="goToPage(current.result.page + 1)">Next →</button>
+                <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="current.result.page >= current.result.totalPages" (click)="goToPage(current.result.page + 1)">Next →</button>
               </nav>
             }
           } @else {
-            <div class="empty-state"><span>✳</span><p>Nothing matches these filters yet.</p></div>
+            <div class="d-grid justify-content-center text-center gap-2 py-5 text-body-secondary"><span class="fs-3 text-copper">✳</span><p class="mb-0">Nothing matches these filters yet.</p></div>
           }
       }
     }
   </section>
 
-  <footer><a class="brand" routerLink="/">Marketlane</a><span>Independent by nature. Together by design.</span></footer>
+  <footer class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 border-top pt-4 pb-5">
+    <a class="brand" routerLink="/">Marketlane</a><span class="small text-body-secondary">Independent by nature. Together by design.</span>
+  </footer>
 </main>

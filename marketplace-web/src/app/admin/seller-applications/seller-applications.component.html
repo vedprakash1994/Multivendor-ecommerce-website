@@ -1,51 +1,61 @@
-<main class="page">
-  <header><a class="brand" routerLink="/">Marketlane</a><span class="badge">Admin</span></header>
+<main class="container pb-5">
+  <header class="d-flex justify-content-between align-items-center py-4 border-bottom">
+    <a class="brand" routerLink="/">Marketlane</a><span class="badge text-bg-copper text-uppercase">Admin</span>
+  </header>
 
-  <section class="heading">
+  <section class="mt-5 mb-4">
     <p class="eyebrow">ADMIN · SELLER APPLICATIONS</p>
-    <h1>Review new shops</h1>
-    <nav class="filters" aria-label="Filter by status">
+    <h1 class="mt-2 mb-3">Review new shops</h1>
+    <nav class="btn-group" role="group" aria-label="Filter by status">
       @for (filter of filters; track filter.label) {
-        <button type="button" [class.active]="status() === filter.value" (click)="setFilter(filter.value)">{{ filter.label }}</button>
+        <button type="button" class="btn btn-sm" [class.btn-primary]="status() === filter.value" [class.btn-outline-primary]="status() !== filter.value" (click)="setFilter(filter.value)">{{ filter.label }}</button>
       }
     </nav>
   </section>
 
-  @if (errorMessage()) { <div class="form-error" role="alert">{{ errorMessage() }}</div> }
+  @if (errorMessage()) { <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div> }
 
   @if (applications() === undefined) {
-    <p class="empty">Loading…</p>
+    <p class="text-body-secondary">Loading…</p>
   } @else if (applications()!.length === 0) {
-    <p class="empty">No applications here.</p>
+    <p class="text-body-secondary">No applications here.</p>
   } @else {
-    <ul class="list">
+    <ul class="list-unstyled d-grid gap-3 m-0">
       @for (application of applications(); track application.id) {
-        <li class="item">
-          <div class="item-main">
-            <div class="item-title"><h2>{{ application.shopName }}</h2><span class="status" [class]="'status ' + application.status.toLowerCase()">{{ application.status }}</span></div>
-            <p class="meta">{{ application.email }} · applied {{ application.appliedAt | date:'medium' }}</p>
-            @if (application.description) { <p class="description">{{ application.description }}</p> }
-            @if (application.rejectionReason) { <p class="reason">Rejection reason: {{ application.rejectionReason }}</p> }
-          </div>
-
-          @if (application.status === 'Pending') {
-            <div class="actions">
-              @if (rejectingId() === application.id) {
-                <label [for]="'reason-' + application.id">Reason (shown to the applicant)</label>
-                <textarea [id]="'reason-' + application.id" rows="3" [formControl]="reason"></textarea>
-                @if (reason.touched && reason.invalid) { <span class="field-error">Enter a reason (max 500 characters).</span> }
-                <div class="buttons">
-                  <button type="button" class="danger" [disabled]="busyId() === application.id" (click)="confirmReject(application)">Confirm reject</button>
-                  <button type="button" class="ghost" (click)="rejectingId.set(null)">Cancel</button>
-                </div>
-              } @else {
-                <div class="buttons">
-                  <button type="button" class="approve" [disabled]="busyId() === application.id" (click)="approve(application)">Approve</button>
-                  <button type="button" class="ghost" [disabled]="busyId() === application.id" (click)="startReject(application)">Reject…</button>
-                </div>
-              }
+        <li class="card card-body">
+          <div class="row g-4">
+            <div class="col-md">
+              <div class="d-flex align-items-center gap-2">
+                <h2 class="h4 mb-0">{{ application.shopName }}</h2>
+                <span class="badge"
+                  [class.text-bg-warning]="application.status === 'Pending'"
+                  [class.text-bg-success]="application.status === 'Approved'"
+                  [class.text-bg-danger]="application.status === 'Rejected'">{{ application.status }}</span>
+              </div>
+              <p class="small text-body-secondary mt-1 mb-0">{{ application.email }} · applied {{ application.appliedAt | date:'medium' }}</p>
+              @if (application.description) { <p class="mt-2 mb-0" style="white-space: pre-line">{{ application.description }}</p> }
+              @if (application.rejectionReason) { <p class="small text-danger mt-2 mb-0">Rejection reason: {{ application.rejectionReason }}</p> }
             </div>
-          }
+
+            @if (application.status === 'Pending') {
+              <div class="col-md-4 d-grid gap-2 align-content-start">
+                @if (rejectingId() === application.id) {
+                  <label class="form-label small fw-semibold mb-0" [for]="'reason-' + application.id">Reason (shown to the applicant)</label>
+                  <textarea class="form-control form-control-sm" [class.is-invalid]="reason.touched && reason.invalid" [id]="'reason-' + application.id" rows="3" [formControl]="reason"></textarea>
+                  @if (reason.touched && reason.invalid) { <span class="small text-danger">Enter a reason (max 500 characters).</span> }
+                  <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-danger btn-sm flex-fill" [disabled]="busyId() === application.id" (click)="confirmReject(application)">Confirm reject</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" (click)="rejectingId.set(null)">Cancel</button>
+                  </div>
+                } @else {
+                  <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-primary btn-sm flex-fill" [disabled]="busyId() === application.id" (click)="approve(application)">Approve</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" [disabled]="busyId() === application.id" (click)="startReject(application)">Reject…</button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
         </li>
       }
     </ul>

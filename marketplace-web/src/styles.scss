@@ -1,20 +1,74 @@
-:root {
-  color-scheme: light;
-  --ink: #24342d;
-  --muted: #788078;
-  --forest: #244b3b;
-  --copper: #bd6b48;
-  --paper: #f8f7f2;
-  --line: #e7e5dc;
-  font-family: 'DM Sans', sans-serif;
-  color: var(--ink);
-  background: var(--paper);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+// Marketlane theme. Brand values are passed into Bootstrap's Sass variables, so the
+// Bootstrap classes used in the templates (btn-primary, text-copper, card, alert…) are on-brand.
+// Only what Bootstrap has no class for is written by hand below.
+
+$forest: #244b3b;
+$copper: #bd6b48;
+$sand: #d7aa7e;
+$ink: #24342d;
+$muted: #788078;
+$paper: #f8f7f2;
+$line: #e7e5dc;
+
+@import "bootstrap/scss/functions";
+
+$primary: $forest;
+$secondary: $muted;
+$success: #2f7a55;
+$danger: #a34836;
+
+$body-bg: $paper;
+$body-color: $ink;
+$body-secondary-color: $muted;
+$border-color: $line;
+$link-color: $forest;
+$link-hover-color: $copper;
+
+$font-family-sans-serif: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+$font-size-base: .875rem;
+$headings-font-family: 'Playfair Display', Georgia, serif;
+$headings-font-weight: 500;
+$headings-color: $forest;
+$display-font-family: $headings-font-family;
+$display-font-weight: 500;
+
+$border-radius: 2px;
+$border-radius-sm: 2px;
+$border-radius-lg: 4px;
+$border-radius-xl: 6px;
+$input-placeholder-color: #a5aaa4;
+$input-focus-border-color: $forest;
+
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+
+// Adds text-copper, bg-copper, text-bg-copper, btn-copper, … (and the same for sand).
+$theme-colors: map-merge($theme-colors, ("copper": $copper, "sand": $sand));
+
+@import "bootstrap/scss/bootstrap";
+
+// ---- Brand pieces Bootstrap has no class for ----
+
+.font-serif { font-family: $headings-font-family; }
+
+.brand {
+  font: 600 1.7rem $headings-font-family;
+  letter-spacing: -.04em;
+  color: $forest;
+  text-decoration: none;
+  &:hover { color: $forest; }
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
-button, input { font: inherit; }
-a { color: inherit; }
-button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #d39b6c; outline-offset: 3px; }
+// Small spaced-out label above headings ("YOUR CART", "ADMIN · …").
+.eyebrow {
+  margin-bottom: 0;
+  color: $copper;
+  font-size: .625rem;
+  font-weight: 700;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+
+h1, .h1, h2, .h2, .display-1, .display-2, .display-3, .display-4, .display-5, .display-6 { letter-spacing: -.03em; }
+
+:focus-visible { outline: 3px solid #d39b6c; outline-offset: 3px; }

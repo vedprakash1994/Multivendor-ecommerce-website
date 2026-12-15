@@ -8,8 +8,7 @@ import { AuthService } from '../auth/auth.service';
   selector: 'app-account',
   standalone: true,
   imports: [RouterLink],
-  templateUrl: './account.component.html',
-  styleUrl: './account.component.scss'
+  templateUrl: './account.component.html'
 })
 export class AccountComponent {
   private readonly router = inject(Router);

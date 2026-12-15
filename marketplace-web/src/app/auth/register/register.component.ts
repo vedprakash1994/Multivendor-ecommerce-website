@@ -15,7 +15,7 @@ const passwordsMatch: ValidatorFn = (control: AbstractControl): ValidationErrors
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './register.component.html',
-  styleUrl: './register.component.scss'
+  styleUrl: '../auth-art.scss'
 })
 export class RegisterComponent {
   private readonly formBuilder = inject(FormBuilder);

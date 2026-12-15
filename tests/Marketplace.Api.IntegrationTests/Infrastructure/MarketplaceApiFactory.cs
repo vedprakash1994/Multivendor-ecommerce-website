@@ -95,10 +95,16 @@ public sealed class ScriptedChatClient : IChatClient
 {
     public string Reply { get; set; } = """{"description":"A sturdy everyday mug.","highlights":["Hand-thrown","Holds 350 ml"]}""";
     public bool Fail { get; set; }
+    /// <summary>Responses played back in order before <see cref="Reply"/> (for tool-calling tests).</summary>
+    public Queue<ChatResponse> Script { get; } = new();
 
-    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-        Fail ? throw new HttpRequestException("Model offline")
-             : Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, Reply)));
+    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        if (Fail) throw new HttpRequestException("Model offline");
+        lock (Script)
+            if (Script.Count > 0) return Task.FromResult(Script.Dequeue());
+        return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, Reply)));
+    }
 
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();

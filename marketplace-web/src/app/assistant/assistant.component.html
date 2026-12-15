@@ -1,53 +1,57 @@
-<main class="page">
-  <header class="topbar">
-    <a class="brand" routerLink="/">Marketlane</a>
-    <a class="back" routerLink="/">← Back to the shop</a>
-  </header>
+<main class="container pb-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-9 col-xl-8">
+      <header class="d-flex justify-content-between align-items-center py-4 border-bottom">
+        <a class="brand" routerLink="/">Marketlane</a>
+        <a class="small text-body text-decoration-none" routerLink="/">← Back to the shop</a>
+      </header>
 
-  <section class="intro">
-    <p class="eyebrow">ASK MARKETLANE · AI</p>
-    <h1>Questions about products, delivery or returns?</h1>
-    <p class="hint">Answers come only from our product pages and help pages, with the sources listed underneath. Prices and stock are always current.</p>
-  </section>
+      <section class="pt-5 pb-3">
+        <p class="eyebrow">ASK MARKETLANE · AI</p>
+        <h1 class="display-6 lh-sm mt-3 mb-2">Questions about products, delivery or returns?</h1>
+        <p class="text-body-secondary">Answers come only from our product pages and help pages, with the sources listed underneath. Prices and stock are always current.</p>
+      </section>
 
-  <form class="ask" (submit)="$event.preventDefault(); ask()" aria-label="Ask the shopping assistant">
-    <label for="question" class="visually-hidden">Your question</label>
-    <textarea id="question" [formControl]="question" maxlength="300" rows="2" placeholder="e.g. Can I return earrings?"></textarea>
-    <button type="submit" [disabled]="asking() || question.value.trim().length < 3">{{ asking() ? 'Thinking…' : 'Ask' }}</button>
-  </form>
-  <div class="examples">
-    @for (example of examples; track example) {
-      <button type="button" (click)="ask(example)" [disabled]="asking()">{{ example }}</button>
-    }
-  </div>
+      <form class="d-flex flex-column flex-sm-row gap-2" (submit)="$event.preventDefault(); ask()" aria-label="Ask the shopping assistant">
+        <label for="question" class="visually-hidden">Your question</label>
+        <textarea id="question" class="form-control" [formControl]="question" maxlength="300" rows="2" placeholder="e.g. Can I return earrings?"></textarea>
+        <button type="submit" class="btn btn-primary px-4" [disabled]="asking() || question.value.trim().length < 3">{{ asking() ? 'Thinking…' : 'Ask' }}</button>
+      </form>
+      <div class="d-flex flex-wrap gap-2 mt-3 mb-4">
+        @for (example of examples; track example) {
+          <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" (click)="ask(example)" [disabled]="asking()">{{ example }}</button>
+        }
+      </div>
 
-  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
 
-  @if (result(); as answer) {
-    <section class="answer" role="status" aria-live="polite">
-      <p class="answer-text" [class.muted]="answer.kind !== 'answered'">{{ answer.answer }}</p>
-      @for (note of answer.notes; track note) { <p class="note">{{ note }}</p> }
+      @if (result(); as answer) {
+        <section class="card card-body p-4" role="status" aria-live="polite">
+          <p class="fs-6 lh-lg mb-0" [class.text-body-secondary]="answer.kind !== 'answered'">{{ answer.answer }}</p>
+          @for (note of answer.notes; track note) { <p class="small text-body-secondary mt-2 mb-0">{{ note }}</p> }
 
-      @if (answer.sources.length) {
-        <h2>Sources</h2>
-        <ol class="sources">
-          @for (source of answer.sources; track source.number) {
-            <li>
-              <span class="number">[{{ source.number }}]</span>
-              <div>
-                @if (source.type === 'product') {
-                  <a [routerLink]="['/']" [queryParams]="{ search: source.title }"><strong>{{ source.title }}</strong></a>
-                  <span class="meta">{{ source.shopName }} · {{ source.price | currency }} ·
-                    {{ (source.stockQuantity ?? 0) > 0 ? source.stockQuantity + ' available' : 'Sold out' }}</span>
-                } @else {
-                  <strong>{{ source.title }}</strong><span class="meta">Help page</span>
-                }
-                <p>{{ source.excerpt }}</p>
-              </div>
-            </li>
+          @if (answer.sources.length) {
+            <h2 class="h5 mt-4 mb-3">Sources</h2>
+            <ol class="list-unstyled d-grid gap-3 m-0">
+              @for (source of answer.sources; track source.number) {
+                <li class="d-flex gap-2">
+                  <span class="fw-bold text-copper">[{{ source.number }}]</span>
+                  <div>
+                    @if (source.type === 'product') {
+                      <a [routerLink]="['/']" [queryParams]="{ search: source.title }"><strong>{{ source.title }}</strong></a>
+                      <span class="ms-2 small text-body-secondary">{{ source.shopName }} · {{ source.price | currency }} ·
+                        {{ (source.stockQuantity ?? 0) > 0 ? source.stockQuantity + ' available' : 'Sold out' }}</span>
+                    } @else {
+                      <strong>{{ source.title }}</strong><span class="ms-2 small text-body-secondary">Help page</span>
+                    }
+                    <p class="small text-body-secondary mt-1 mb-0">{{ source.excerpt }}</p>
+                  </div>
+                </li>
+              }
+            </ol>
           }
-        </ol>
+        </section>
       }
-    </section>
-  }
+    </div>
+  </div>
 </main>

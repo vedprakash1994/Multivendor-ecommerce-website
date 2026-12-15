@@ -68,8 +68,10 @@ public sealed class FakeOrderRepository : IOrderRepository
     }
     public Task<IReadOnlyList<OrderSummary>> ListForCustomerAsync(Guid customerId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<OrderSummary>>([]);
+    /// <summary>What a seller sees on "Orders to ship" (used by the seller agent tests).</summary>
+    public List<IncomingOrderView> SellerViews { get; } = [];
     public Task<IReadOnlyList<IncomingOrderView>> ListForSellerAsync(Guid sellerId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<IncomingOrderView>>([]);
+        Task.FromResult<IReadOnlyList<IncomingOrderView>>(SellerViews.ToArray());
     public Task<SellerOrder?> FindSellerOrderAsync(Guid sellerOrderId, Guid sellerId, CancellationToken cancellationToken) =>
         Task.FromResult(Orders.SelectMany(order => order.SellerOrders).SingleOrDefault(part => part.Id == sellerOrderId && part.SellerId == sellerId));
 }

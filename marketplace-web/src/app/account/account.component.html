@@ -1,22 +1,35 @@
-<main class="account-page">
-  <header><a class="brand" routerLink="/">Marketlane</a><button type="button" (click)="signOut()">Sign out</button></header>
-  <section class="account-card">
-    <p class="eyebrow">YOUR MARKETLANE ACCOUNT</p>
-    @if (user(); as currentUser) {
-      <h1>Welcome in.</h1>
-      <p class="intro">You’re signed in and ready to explore independent shops.</p>
-      <div class="profile-row"><span class="avatar">{{ currentUser.email.charAt(0).toUpperCase() }}</span><div><strong>{{ currentUser.email }}</strong><span>{{ currentUser.role }} account</span></div></div>
-      @if (currentUser.role === 'Admin') {
-        <a class="shop-link" routerLink="/admin/seller-applications">Review seller applications <span aria-hidden="true">→</span></a>
-      } @else {
-        <a class="shop-link" [routerLink]="currentUser.role === 'Seller' ? '/seller/products' : '/become-seller'">{{ currentUser.role === 'Seller' ? 'Manage my products' : 'Open your shop' }} <span aria-hidden="true">→</span></a>
-      }
-      <a class="shop-link" routerLink="/orders">My orders <span aria-hidden="true">→</span></a>
-      @if (currentUser.role === 'Seller') { <a class="shop-link" routerLink="/seller/orders">Orders to ship <span aria-hidden="true">→</span></a> }
-      <a class="shop-link" routerLink="/">Back to the marketplace <span aria-hidden="true">→</span></a>
-    } @else {
-      <h1>Checking your session…</h1>
-      <p class="intro">We’re confirming your secure access.</p>
-    }
-  </section>
+<main class="container min-vh-100">
+  <header class="d-flex justify-content-between align-items-center py-4 border-bottom">
+    <a class="brand" routerLink="/">Marketlane</a>
+    <button type="button" class="btn btn-link btn-sm text-decoration-none" (click)="signOut()">Sign out</button>
+  </header>
+
+  <div class="row justify-content-center my-5 py-lg-5">
+    <section class="col-md-10 col-lg-7 col-xl-6">
+      <div class="card p-4 p-sm-5">
+        <p class="eyebrow">YOUR MARKETLANE ACCOUNT</p>
+        @if (user(); as currentUser) {
+          <h1 class="display-5 mt-2 mb-2">Welcome in.</h1>
+          <p class="text-body-secondary">You’re signed in and ready to explore independent shops.</p>
+          <div class="d-flex align-items-center gap-3 my-4 p-3 bg-body">
+            <span class="d-flex align-items-center justify-content-center rounded-circle bg-primary text-white font-serif fs-5 flex-shrink-0" style="width: 42px; height: 42px">{{ currentUser.email.charAt(0).toUpperCase() }}</span>
+            <div class="d-grid gap-1"><strong class="small">{{ currentUser.email }}</strong><span class="small text-body-secondary">{{ currentUser.role }} account</span></div>
+          </div>
+          <div class="list-group list-group-flush">
+            @if (currentUser.role === 'Admin') {
+              <a class="list-group-item list-group-item-action d-flex justify-content-between px-0 text-primary" routerLink="/admin/seller-applications">Review seller applications <span aria-hidden="true">→</span></a>
+            } @else {
+              <a class="list-group-item list-group-item-action d-flex justify-content-between px-0 text-primary" [routerLink]="currentUser.role === 'Seller' ? '/seller/products' : '/become-seller'">{{ currentUser.role === 'Seller' ? 'Manage my products' : 'Open your shop' }} <span aria-hidden="true">→</span></a>
+            }
+            <a class="list-group-item list-group-item-action d-flex justify-content-between px-0 text-primary" routerLink="/orders">My orders <span aria-hidden="true">→</span></a>
+            @if (currentUser.role === 'Seller') { <a class="list-group-item list-group-item-action d-flex justify-content-between px-0 text-primary" routerLink="/seller/orders">Orders to ship <span aria-hidden="true">→</span></a> }
+            <a class="list-group-item list-group-item-action d-flex justify-content-between px-0 text-primary" routerLink="/">Back to the marketplace <span aria-hidden="true">→</span></a>
+          </div>
+        } @else {
+          <h1 class="display-5 mt-2 mb-2">Checking your session…</h1>
+          <p class="text-body-secondary">We’re confirming your secure access.</p>
+        }
+      </div>
+    </section>
+  </div>
 </main>

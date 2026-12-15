@@ -20,5 +20,6 @@ Read these guides in order. Each explains **what** a concept is, **why** this pr
 16. [Natural-language search](15-natural-language-search.md)
 17. [Evals: scoring the AI features](16-evals.md)
 18. [RAG shopping assistant](17-rag-assistant.md)
+19. [Seller operations agent](18-seller-agent.md)
 
 When a feature changes, update its guide and this index in the same change. The root README describes what currently works; future items are marked so they are not mistaken for implemented features.

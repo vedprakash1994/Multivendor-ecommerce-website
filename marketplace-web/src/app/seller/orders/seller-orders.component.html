@@ -1,33 +1,38 @@
-<main class="page">
-  <header><a class="brand" routerLink="/">Marketlane</a><nav><a routerLink="/seller/products">My products</a><a routerLink="/account">My account</a></nav></header>
-  <section class="heading"><p class="eyebrow">SELLER · ORDERS TO SHIP</p><h1>Incoming orders</h1><p class="muted">You only see the items your shop must ship.</p></section>
+<main class="container pb-5">
+  <header class="d-flex justify-content-between align-items-center py-4 border-bottom">
+    <a class="brand" routerLink="/">Marketlane</a>
+    <nav class="nav gap-4 small"><a class="nav-link p-0" routerLink="/seller/products">My products</a><a class="nav-link p-0" routerLink="/seller/assistant">Assistant</a><a class="nav-link p-0" routerLink="/account">My account</a></nav>
+  </header>
+  <section class="mt-5 mb-4"><p class="eyebrow">SELLER · ORDERS TO SHIP</p><h1 class="mt-2 mb-1">Incoming orders</h1><p class="small text-body-secondary">You only see the items your shop must ship.</p></section>
 
-  @if (errorMessage()) { <div class="form-error" role="alert">{{ errorMessage() }}</div> }
+  @if (errorMessage()) { <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div> }
 
   @if (orders(); as list) {
     @if (list.length === 0) {
-      <div class="card empty"><p>No orders yet.</p></div>
+      <div class="card card-body text-center text-body-secondary"><p class="mb-0">No orders yet.</p></div>
     } @else {
       @for (order of list; track order.id) {
-        <section class="card shop">
-          <div class="shop-head">
-            <div><h2>{{ order.orderNumber }}</h2><span class="muted">{{ order.createdAt | date:'medium' }} · {{ order.customerEmail }}</span></div>
+        <section class="card card-body mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div><h2 class="h5 mb-0">{{ order.orderNumber }}</h2><span class="small text-body-secondary">{{ order.createdAt | date:'medium' }} · {{ order.customerEmail }}</span></div>
             @if (order.status === 'Placed') {
-              <button type="button" class="primary" [disabled]="busyId() === order.id" (click)="ship(order)">Mark as shipped</button>
+              <button type="button" class="btn btn-primary btn-sm" [disabled]="busyId() === order.id" (click)="ship(order)">Mark as shipped</button>
             } @else {
-              <span class="status" [attr.data-status]="order.status">Shipped {{ order.shippedAt | date:'mediumDate' }}</span>
+              <span class="badge text-bg-success">Shipped {{ order.shippedAt | date:'mediumDate' }}</span>
             }
           </div>
-          <table>
-            @for (line of order.lines; track line.productId) {
-              <tr><td>{{ line.productName }}</td><td class="num">{{ line.quantity }} × {{ line.unitPrice | currency }}</td><td class="num">{{ line.lineTotal | currency }}</td></tr>
-            }
-            <tr class="sum"><td>Subtotal</td><td></td><td class="num">{{ order.subtotal | currency }}</td></tr>
+          <table class="table mb-0">
+            <tbody>
+              @for (line of order.lines; track line.productId) {
+                <tr><td class="ps-0">{{ line.productName }}</td><td class="text-end text-nowrap">{{ line.quantity }} × {{ line.unitPrice | currency }}</td><td class="text-end text-nowrap pe-0">{{ line.lineTotal | currency }}</td></tr>
+              }
+              <tr class="fw-bold"><td class="ps-0 border-bottom-0">Subtotal</td><td class="border-bottom-0"></td><td class="text-end text-nowrap pe-0 border-bottom-0">{{ order.subtotal | currency }}</td></tr>
+            </tbody>
           </table>
         </section>
       }
     }
   } @else {
-    <p class="muted">Loading…</p>
+    <p class="text-body-secondary">Loading…</p>
   }
 </main>

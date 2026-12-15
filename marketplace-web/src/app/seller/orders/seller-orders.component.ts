@@ -9,8 +9,7 @@ import { OrderService } from '../../orders/order.service';
   selector: 'app-seller-orders',
   standalone: true,
   imports: [CurrencyPipe, DatePipe, RouterLink],
-  templateUrl: './seller-orders.component.html',
-  styleUrl: '../../orders/orders.scss'
+  templateUrl: './seller-orders.component.html'
 })
 export class SellerOrdersComponent implements OnInit {
   private readonly orderService = inject(OrderService);

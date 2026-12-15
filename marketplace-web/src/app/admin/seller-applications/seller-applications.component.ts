@@ -10,8 +10,7 @@ import { SellerService } from '../../sellers/seller.service';
   selector: 'app-seller-applications',
   standalone: true,
   imports: [DatePipe, ReactiveFormsModule, RouterLink],
-  templateUrl: './seller-applications.component.html',
-  styleUrl: './seller-applications.component.scss'
+  templateUrl: './seller-applications.component.html'
 })
 export class SellerApplicationsComponent implements OnInit {
   private readonly sellers = inject(SellerService);

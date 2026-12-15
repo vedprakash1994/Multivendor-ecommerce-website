@@ -1,0 +1,72 @@
+<main class="container pb-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-10 col-xl-8">
+      <header class="d-flex justify-content-between align-items-center py-4 border-bottom">
+        <a class="brand" routerLink="/">Marketlane</a>
+        <nav class="nav gap-4 small"><a class="nav-link p-0 text-body" routerLink="/seller/products">My products</a><a class="nav-link p-0 text-body" routerLink="/seller/orders">Orders to ship</a></nav>
+      </header>
+
+      <section class="pt-5 pb-3">
+        <p class="eyebrow">SELLER · SHOP ASSISTANT · AI</p>
+        <h1 class="display-6 lh-sm mt-3 mb-2">Ask about your stock, prices, orders and sales</h1>
+        <p class="text-body-secondary">The assistant looks things up in your shop. It never changes anything itself: every change appears below for you to approve or dismiss.</p>
+      </section>
+
+      <form class="d-flex flex-column flex-sm-row gap-2" (submit)="$event.preventDefault(); ask()" aria-label="Ask the shop assistant">
+        <label for="agent-message" class="visually-hidden">Your request</label>
+        <textarea id="agent-message" class="form-control" [formControl]="message" maxlength="500" rows="2" placeholder="e.g. Set the stock of the speckled mug to 30"></textarea>
+        <button type="submit" class="btn btn-primary px-4" [disabled]="asking() || message.value.trim().length < 2">{{ asking() ? 'Working…' : 'Ask' }}</button>
+      </form>
+      <div class="d-flex flex-wrap gap-2 mt-3 mb-4">
+        @for (example of examples; track example) { <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" (click)="ask(example)" [disabled]="asking()">{{ example }}</button> }
+      </div>
+
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+
+      @if (reply(); as result) {
+        <section class="card card-body p-4" role="status" aria-live="polite">
+          <p class="fs-6 lh-lg mb-0" style="white-space: pre-line">{{ result.message }}</p>
+          @for (note of result.notes; track note) { <p class="small text-body-secondary mt-2 mb-0">{{ note }}</p> }
+
+          @if (result.proposals.length) {
+            <h2 class="h5 mt-4 mb-3">Changes to review</h2>
+            <ul class="list-group">
+              @for (action of result.proposals; track $index) {
+                <li class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 py-3"
+                    [class.opacity-50]="stateOf($index) === 'applied' || stateOf($index) === 'dismissed'">
+                  <div>
+                    <strong>{{ action.productName }}</strong>
+                    <span class="ms-2 fw-semibold text-copper">{{ describe(action) }}</span>
+                    @if (action.reason) { <p class="small text-body-secondary mt-1 mb-0">{{ action.reason }}</p> }
+                    @if (action.warning) { <p class="small text-danger mt-1 mb-0">{{ action.warning }}</p> }
+                    @if (messageOf($index)) { <p class="small text-danger mt-1 mb-0">{{ messageOf($index) }}</p> }
+                  </div>
+                  <div class="d-flex gap-2 flex-shrink-0">
+                    @switch (stateOf($index)) {
+                      @case ('applied') { <span class="badge rounded-pill text-bg-primary">Applied</span> }
+                      @case ('dismissed') { <span class="badge rounded-pill text-bg-light border">Dismissed</span> }
+                      @default {
+                        <button type="button" class="btn btn-primary btn-sm" (click)="approve($index, action)" [disabled]="stateOf($index) === 'applying'">
+                          {{ stateOf($index) === 'applying' ? 'Applying…' : 'Approve' }}</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm" (click)="dismiss($index)" [disabled]="stateOf($index) === 'applying'">Dismiss</button>
+                      }
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (result.steps.length) {
+            <details class="small text-body-secondary mt-4">
+              <summary>How I worked this out ({{ result.steps.length }} step{{ result.steps.length === 1 ? '' : 's' }})</summary>
+              <ol class="mt-2">
+                @for (step of result.steps; track $index) { <li><code class="text-primary">{{ step.tool }}</code> {{ step.arguments }} → {{ step.outcome }}</li> }
+              </ol>
+            </details>
+          }
+        </section>
+      }
+    </div>
+  </div>
+</main>

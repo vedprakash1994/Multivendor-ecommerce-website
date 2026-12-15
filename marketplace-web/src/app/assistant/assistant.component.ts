@@ -10,8 +10,7 @@ import { AssistantService } from './assistant.service';
   selector: 'app-assistant',
   standalone: true,
   imports: [CurrencyPipe, ReactiveFormsModule, RouterLink],
-  templateUrl: './assistant.component.html',
-  styleUrl: './assistant.component.scss'
+  templateUrl: './assistant.component.html'
 })
 export class AssistantComponent {
   private readonly assistant = inject(AssistantService);

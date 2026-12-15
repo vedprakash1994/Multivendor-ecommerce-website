@@ -10,8 +10,7 @@ import { OrderService } from '../order.service';
   selector: 'app-order-list',
   standalone: true,
   imports: [CurrencyPipe, DatePipe, RouterLink],
-  templateUrl: './order-list.component.html',
-  styleUrl: '../orders.scss'
+  templateUrl: './order-list.component.html'
 })
 export class OrderListComponent {
   readonly orders = toSignal(inject(OrderService).listMine().pipe(catchError(() => of([] as OrderSummary[]))));

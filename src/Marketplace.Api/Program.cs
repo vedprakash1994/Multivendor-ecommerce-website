@@ -4,6 +4,7 @@ using Marketplace.Api.Authorization;
 using Marketplace.Api.Extensions;
 using Marketplace.Application.Ai;
 using Marketplace.Application.Ai.Rag;
+using Marketplace.Application.Ai.Agents;
 using Marketplace.Api.Background;
 using Marketplace.Infrastructure.Knowledge;
 using Marketplace.Api.Development;
@@ -124,6 +125,8 @@ builder.Services.AddScoped<KnowledgeIndexer>();
 builder.Services.AddScoped<ShoppingAssistant>();
 builder.Services.AddHostedService<KnowledgeIndexingService>();
 builder.Services.AddScoped<ProductDescriptionWriter>();
+builder.Services.AddScoped<SellerAgent>();
+builder.Services.AddScoped<SellerAgentActions>();
 builder.Services.AddScoped<CatalogSearchAssistant>();
 builder.Services.AddAiRateLimit(ai.GetValue("RequestsPerMinute", 10));
 builder.Services.AddControllers()

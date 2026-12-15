@@ -16,8 +16,7 @@ const pricePattern = /^\d+(\.\d{1,2})?$/;
   selector: 'app-seller-products',
   standalone: true,
   imports: [CurrencyPipe, ReactiveFormsModule, RouterLink],
-  templateUrl: './seller-products.component.html',
-  styleUrl: './seller-products.component.scss'
+  templateUrl: './seller-products.component.html'
 })
 export class SellerProductsComponent implements OnInit {
   private readonly service = inject(SellerProductsService);

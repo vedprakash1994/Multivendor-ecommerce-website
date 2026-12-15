@@ -10,8 +10,7 @@ import { OrderService } from '../order.service';
   selector: 'app-order-detail',
   standalone: true,
   imports: [CurrencyPipe, DatePipe, RouterLink],
-  templateUrl: './order-detail.component.html',
-  styleUrl: '../orders.scss'
+  templateUrl: './order-detail.component.html'
 })
 export class OrderDetailComponent {
   private readonly route = inject(ActivatedRoute);

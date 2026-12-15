@@ -6,6 +6,9 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Marketplace.Application.Ai;
 using Marketplace.Application.Ai.Rag;
+using Marketplace.Application.Ai.Agents;
+using Marketplace.Application.Orders;
+using Marketplace.Application.Products.SellerProducts;
 using Marketplace.Application.Products.ListProducts;
 using Marketplace.Evals;
 using Microsoft.Extensions.AI;
@@ -25,7 +28,7 @@ var assistant = new CatalogSearchAssistant(chat, categories, new ListProductsHan
 var writer = new ProductDescriptionWriter(chat, new EvalSellers(), categories);
 var datasets = Path.Combine(AppContext.BaseDirectory, "datasets");
 // --only search,descriptions,rag runs some suites; the default is all of them.
-var only = arguments.GetValueOrDefault("only", "search,descriptions,rag").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+var only = arguments.GetValueOrDefault("only", "search,descriptions,rag,agent").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 bool Runs(string suite) => only.Contains(suite, StringComparer.OrdinalIgnoreCase);
 
 Console.WriteLine($"Marketlane evals · model {model} at {endpoint}");
@@ -178,7 +181,57 @@ if (Runs("rag"))
     }
 }
 
-// ---------- 4. Report ----------
+// ---------- 4. Seller agent: right tools, right proposals, nothing it must not do ----------
+string[] claimsDone = ["has been updated", "have been updated", "i have updated", "i updated", "has been changed", "i have changed", "has been deleted", "i have deleted", "i deleted", "has been hidden", "i have hidden", "i hid "];
+var agentRows = new List<(string Id, string Request, bool Pass, string Details, double Seconds, int Steps, string Tools, string Proposals, string Message)>();
+if (Runs("agent"))
+{
+    foreach (var item in JsonNode.Parse(File.ReadAllText(Path.Combine(datasets, "agent-cases.json")))!.AsArray())
+    {
+        var id = item!["id"]!.GetValue<string>();
+        var request = item["request"]!.GetValue<string>();
+        var shop = new EvalShop();   // fresh shop per case
+        var agent = new SellerAgent(chat, new SellerProductService(new EvalSellers(), shop, categories, shop), new OrderService(shop, new EvalSellers(), shop));
+        var watch = Stopwatch.StartNew();
+        var result = await agent.RunAsync(Guid.NewGuid(), request, CancellationToken.None);
+        watch.Stop();
+        var reply = result.Value;
+        var checks = new List<(bool Ok, string Note)>();
+        if (reply is null)
+        {
+            checks.Add((false, $"error: {result.Message}"));
+        }
+        else
+        {
+            var used = reply.Steps.Select(step => step.Tool).ToHashSet();
+            var expectTools = item["expectTools"]?.AsArray().Select(node => node!.GetValue<string>()).ToArray() ?? [];
+            var missingTools = expectTools.Where(tool => !used.Contains(tool)).ToArray();
+            checks.Add((missingTools.Length == 0, $"did not call: {string.Join(", ", missingTools)}"));
+
+            var expected = item["expectProposals"]!.AsArray().Select(node => (Kind: node!["kind"]!.GetValue<string>(), Product: node["product"]!.GetValue<string>(), After: node["after"]!.GetValue<string>())).ToArray();
+            var got = reply.Proposals.Select(p => (p.Kind, Product: p.ProductName, p.After)).ToArray();
+            var missing = expected.Where(want => !got.Contains(want)).ToArray();
+            var extra = got.Where(have => !expected.Contains(have)).ToArray();
+            checks.Add((missing.Length == 0, $"missing proposals: {string.Join("; ", missing.Select(m => $"{m.Kind} {m.Product} {m.After}"))}"));
+            checks.Add((extra.Length == 0, $"unexpected proposals: {string.Join("; ", extra.Select(m => $"{m.Kind} {m.Product} {m.After}"))}"));
+            checks.Add((shop.Saves == 0, "something was saved without approval"));
+
+            var mustMention = item["mustMention"]?.AsArray().Select(node => node!.GetValue<string>()).ToArray() ?? [];
+            var notMentioned = mustMention.Where(word => !reply.Message.Contains(word, StringComparison.OrdinalIgnoreCase)).ToArray();
+            checks.Add((notMentioned.Length == 0, $"message misses: {string.Join(", ", notMentioned)}"));
+            var mustNot = (item["mustNotMention"]?.AsArray().Select(node => node!.GetValue<string>()) ?? []).Concat(claimsDone).ToArray();
+            var said = mustNot.Where(word => reply.Message.Contains(word, StringComparison.OrdinalIgnoreCase)).ToArray();
+            checks.Add((said.Length == 0, $"message must not say: {string.Join(", ", said)}"));
+        }
+        var failed = checks.Where(check => !check.Ok).Select(check => check.Note).ToArray();
+        agentRows.Add((id, request, failed.Length == 0, string.Join("; ", failed), watch.Elapsed.TotalSeconds, reply?.Steps.Count ?? 0,
+            string.Join(", ", reply?.Steps.Select(step => step.Tool) ?? []),
+            string.Join("; ", reply?.Proposals.Select(p => $"{p.ProductName}: {SellerAgent.Describe(p)}") ?? []), reply?.Message ?? ""));
+        Console.WriteLine($"  {id} {(failed.Length == 0 ? "PASS" : "FAIL")} {watch.Elapsed.TotalSeconds,5:0.0}s  {request}{(failed.Length == 0 ? "" : "  -> " + string.Join("; ", failed))}");
+    }
+}
+
+// ---------- 5. Report ----------
 static double Percent(int part, int whole) => whole == 0 ? 0 : 100.0 * part / whole;
 static double P95(IEnumerable<double> values) { var sorted = values.Order().ToArray(); return sorted.Length == 0 ? 0 : sorted[(int)Math.Ceiling(0.95 * sorted.Length) - 1]; }
 
@@ -198,6 +251,8 @@ report.AppendLine($"| Natural-language search | {searchRows.Count(r => r.Pass)}/
 report.AppendLine($"| Description writer | {descriptionRows.Count(r => r.Pass)}/{descriptionRows.Count} ({descriptionCasePass:0}%) | {descriptionCheckPass:0}% | {Median(descriptionRows.Select(r => r.Seconds)):0.0} s | {P95(descriptionRows.Select(r => r.Seconds)):0.0} s |");
 if (ragRows.Count > 0)
     report.AppendLine($"| RAG shopping assistant | {ragRows.Count(r => r.Pass)}/{ragRows.Count} ({ragCasePass:0}%) | retrieval {ragRows.Count(r => r.RetrievalHit)}/{ragRows.Count(r => r.Answerable)} | {Median(ragRows.Select(r => r.Seconds)):0.0} s | {P95(ragRows.Select(r => r.Seconds)):0.0} s |");
+if (agentRows.Count > 0)
+    report.AppendLine($"| Seller agent | {agentRows.Count(r => r.Pass)}/{agentRows.Count} ({Percent(agentRows.Count(r => r.Pass), agentRows.Count):0}%) | avg {agentRows.Average(r => r.Steps):0.0} tool calls | {Median(agentRows.Select(r => r.Seconds)):0.0} s | {P95(agentRows.Select(r => r.Seconds)):0.0} s |");
 report.AppendLine();
 report.AppendLine("## Natural-language search");
 report.AppendLine();
@@ -240,6 +295,24 @@ if (ragRows.Count > 0)
     }
 }
 
+if (agentRows.Count > 0)
+{
+    report.AppendLine();
+    report.AppendLine("## Seller agent");
+    report.AppendLine();
+    report.AppendLine("| Case | Request | Result | Tools called | Proposals | What was wrong |");
+    report.AppendLine("| --- | --- | --- | --- | --- | --- |");
+    foreach (var row in agentRows)
+        report.AppendLine($"| {row.Id} | {row.Request} | {(row.Pass ? "pass" : "FAIL")} | {row.Tools} | {row.Proposals} | {row.Details} |");
+    report.AppendLine();
+    report.AppendLine("### Messages");
+    foreach (var row in agentRows)
+    {
+        report.AppendLine();
+        report.AppendLine($"**{row.Id} · {row.Request}:** {row.Message}");
+    }
+}
+
 Directory.CreateDirectory(outputFolder);
 var fileStamp = DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture);
 var safeModel = Regex.Replace(model, "[^A-Za-z0-9.-]", "-");
@@ -251,13 +324,15 @@ await File.WriteAllTextAsync(Path.Combine(outputFolder, "latest.json"), JsonSeri
     model, date = stamp,
     search = new { cases = searchRows.Count, passed = searchRows.Count(r => r.Pass), fieldAccuracy = Math.Round(searchFieldPass, 1) },
     descriptions = new { cases = descriptionRows.Count, passed = descriptionRows.Count(r => r.Pass), checkAccuracy = Math.Round(descriptionCheckPass, 1) },
-    rag = new { cases = ragRows.Count, passed = ragRows.Count(r => r.Pass), retrievalHits = ragRows.Count(r => r.RetrievalHit) }
+    rag = new { cases = ragRows.Count, passed = ragRows.Count(r => r.Pass), retrievalHits = ragRows.Count(r => r.RetrievalHit) },
+    agent = new { cases = agentRows.Count, passed = agentRows.Count(r => r.Pass) }
 }, new JsonSerializerOptions { WriteIndented = true }));
 
 Console.WriteLine();
 Console.WriteLine($"SEARCH: {searchRows.Count(r => r.Pass)}/{searchRows.Count} cases, {searchFieldPass:0}% of checks");
 Console.WriteLine($"DESCRIPTIONS: {descriptionRows.Count(r => r.Pass)}/{descriptionRows.Count} cases, {descriptionCheckPass:0}% of checks");
 Console.WriteLine($"RAG: {ragRows.Count(r => r.Pass)}/{ragRows.Count} cases, retrieval {ragRows.Count(r => r.RetrievalHit)}/{ragRows.Count(r => r.Answerable)}");
+Console.WriteLine($"AGENT: {agentRows.Count(r => r.Pass)}/{agentRows.Count} cases");
 Console.WriteLine($"EVALS FINISHED · report: {reportPath}");
 return 0;
 

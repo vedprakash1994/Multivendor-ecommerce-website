@@ -99,3 +99,43 @@ public sealed class DirectoryHelpArticles(string directory) : Marketplace.Applic
         return articles;
     }
 }
+
+/// <summary>One eval shop for the seller agent: the EvalCatalog products, plus a few orders. Nothing is ever saved.</summary>
+public sealed class EvalShop : IProductRepository, Marketplace.Application.Orders.IOrderRepository, Marketplace.Application.Persistence.IUnitOfWork
+{
+    private static readonly Guid ShopId = Guid.Parse("5e11e700-0000-0000-0000-000000000001");
+    public List<Product> Products { get; } = EvalCatalog.Items
+        .Select(item => Product.Create(ShopId, item.CategoryId, item.Name, item.Description, item.Price, item.StockQuantity)).ToList();
+
+    public int Saves { get; private set; }
+
+    private static Marketplace.Application.Orders.OrderLineView Line(string name, decimal price, int quantity) => new(Guid.NewGuid(), name, price, quantity, price * quantity);
+
+    public static readonly IReadOnlyList<Marketplace.Application.Orders.IncomingOrderView> Orders =
+    [
+        new(Guid.NewGuid(), Guid.NewGuid(), "ML-2001", DateTimeOffset.UtcNow.AddDays(-9), "first@example.com", "Shipped", 108m, DateTimeOffset.UtcNow.AddDays(-8),
+            [Line("Speckled stoneware mug", 18m, 6)]),
+        new(Guid.NewGuid(), Guid.NewGuid(), "ML-2002", DateTimeOffset.UtcNow.AddDays(-2), "second@example.com", "Placed", 67m, null,
+            [Line("Indigo block print cushion cover", 24m, 2), Line("Hand block print, A4", 19m, 1)]),
+        new(Guid.NewGuid(), Guid.NewGuid(), "ML-2003", DateTimeOffset.UtcNow.AddDays(-1), "third@example.com", "Placed", 14.5m, null,
+            [Line("Coorg medium roast coffee beans", 14.5m, 1)])
+    ];
+
+    // Products: one shop only, so the seller id is ignored.
+    public Task<PagedResult<ProductListItem>> SearchCatalogAsync(CatalogQuery query, CancellationToken cancellationToken) =>
+        Task.FromResult(new PagedResult<ProductListItem>([], query.Page, query.PageSize, 0));
+    public Task<IReadOnlyList<Product>> ListBySellerAsync(Guid sellerId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Product>>(Products.ToArray());
+    public Task<Product?> FindForSellerAsync(Guid productId, Guid sellerId, CancellationToken cancellationToken) => Task.FromResult(Products.SingleOrDefault(product => product.Id == productId));
+    public Task<IReadOnlyList<ProductForPurchase>> GetForPurchaseAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ProductForPurchase>>([]);
+    public Task<IReadOnlyList<ProductListItem>> ListPublicAsync(IReadOnlyCollection<Guid>? productIds, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ProductListItem>>([]);
+    public void Add(Product product) { }
+
+    // Orders
+    public void Add(Marketplace.Domain.Orders.Order order) { }
+    public Task<Marketplace.Application.Orders.OrderView?> GetForCustomerAsync(Guid orderId, Guid customerId, CancellationToken cancellationToken) => Task.FromResult<Marketplace.Application.Orders.OrderView?>(null);
+    public Task<IReadOnlyList<Marketplace.Application.Orders.OrderSummary>> ListForCustomerAsync(Guid customerId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Marketplace.Application.Orders.OrderSummary>>([]);
+    public Task<IReadOnlyList<Marketplace.Application.Orders.IncomingOrderView>> ListForSellerAsync(Guid sellerId, CancellationToken cancellationToken) => Task.FromResult(Orders);
+    public Task<Marketplace.Domain.Orders.SellerOrder?> FindSellerOrderAsync(Guid sellerOrderId, Guid sellerId, CancellationToken cancellationToken) => Task.FromResult<Marketplace.Domain.Orders.SellerOrder?>(null);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) { Saves++; return Task.CompletedTask; }
+}

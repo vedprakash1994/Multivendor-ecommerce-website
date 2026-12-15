@@ -1,6 +1,6 @@
 {
   "model": "llama3.2:3b",
-  "date": "2026-12-14 20:59",
+  "date": "2026-12-15 00:41",
   "search": {
     "cases": 20,
     "passed": 20,
@@ -8,12 +8,16 @@
   },
   "descriptions": {
     "cases": 6,
-    "passed": 5,
+    "passed": 4,
     "checkAccuracy": 93.3
   },
   "rag": {
     "cases": 14,
     "passed": 14,
     "retrievalHits": 12
+  },
+  "agent": {
+    "cases": 10,
+    "passed": 8
   }
 }

@@ -530,6 +530,38 @@ try {
                     Write-Result 'AI: natural-language search' $false "HTTP $($ask.Code)"
                 }
 
+                # Seller operations agent (FDE step 5): tool calling against the REAL local model.
+                if ($ollamaReady) {
+                    $agentWatch = [System.Diagnostics.Stopwatch]::StartNew()
+                    $agentBody = @{ message = 'Which of my products have 10 or fewer items in stock?' } | ConvertTo-Json -Compress
+                    $agent = Get-Status 'POST' "$base/api/seller/agent" $sellerAuth $agentBody
+                    $agentWatch.Stop()
+                    $agentJson = $null; if ($agent.Code -eq 200) { $agentJson = $agent.Content | ConvertFrom-Json }
+                    $agentTools = @($agentJson.steps | ForEach-Object { $_.tool })
+                    if ($agentJson) { Add-Content -Path $log -Value "Agent Q: low stock | tools: $($agentTools -join ', ') | A: $($agentJson.message)" }
+                    Write-Result 'Agent: answers from its tools' (($agent.Code -eq 200) -and ($agentTools -contains 'list_my_products')) "HTTP $($agent.Code) in $([int]$agentWatch.Elapsed.TotalSeconds) s, tools: $($agentTools -join ', ')"
+
+                    $proposeBody = @{ message = "Set the stock of $productName to 7." } | ConvertTo-Json -Compress
+                    $propose = Get-Status 'POST' "$base/api/seller/agent" $sellerAuth $proposeBody
+                    $proposal = $null
+                    if ($propose.Code -eq 200) {
+                        $proposeJson = $propose.Content | ConvertFrom-Json
+                        $proposal = @($proposeJson.proposals | Where-Object { $_.kind -eq 'set_stock' -and $_.productId -eq $productId }) | Select-Object -First 1
+                        Add-Content -Path $log -Value "Agent Q: set stock | tools: $((@($proposeJson.steps | ForEach-Object { $_.tool })) -join ', ') | A: $($proposeJson.message)"
+                    }
+                    $stockBefore = $null; $check = Get-Status 'GET' "$productsUrl/$productId" $sellerAuth $null
+                    if ($check.Code -eq 200) { $stockBefore = ($check.Content | ConvertFrom-Json).stockQuantity }
+                    $proposedOk = ($proposal -ne $null) -and ($proposal.after -eq '7') -and ("$stockBefore" -eq $proposal.before)
+                    Write-Result 'Agent: proposes a change without applying it' $proposedOk "HTTP $($propose.Code), proposal $($proposal.before) -> $($proposal.after), stock still $stockBefore"
+                    if ($proposal) {
+                        $applyBody = @{ kind = $proposal.kind; productId = $proposal.productId; before = $proposal.before; after = $proposal.after } | ConvertTo-Json -Compress
+                        $apply = Get-Status 'POST' "$base/api/seller/agent/apply" $sellerAuth $applyBody
+                        $again = Get-Status 'POST' "$base/api/seller/agent/apply" $sellerAuth $applyBody
+                        $applied = $null; if ($apply.Code -eq 200) { $applied = ($apply.Content | ConvertFrom-Json).stockQuantity }
+                        Write-Result 'Agent: seller approval applies it once' (($apply.Code -eq 200) -and ($applied -eq 7) -and ($again.Code -eq 409)) "HTTP $($apply.Code), stock now $applied; applying again: HTTP $($again.Code) (expected 409)"
+                    }
+                }
+
                 $noCategory = Get-Status 'POST' $productsUrl $sellerAuth '{"name":"No category","description":"","price":5,"stockQuantity":1}'
                 Write-Result 'Products: category is required' ($noCategory.Code -eq 400) "HTTP $($noCategory.Code) (expected 400)"
                 $badCategory = Get-Status 'POST' $productsUrl $sellerAuth '{"categoryId":"99999999-9999-9999-9999-999999999999","name":"Bad category","description":"","price":5,"stockQuantity":1}'

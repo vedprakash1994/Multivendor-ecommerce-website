@@ -1,23 +1,31 @@
-<main class="page">
-  <header><a class="brand" routerLink="/">Marketlane</a><nav><a routerLink="/">Shop</a><a routerLink="/cart">Cart</a><a routerLink="/account">My account</a></nav></header>
-  <section class="heading"><p class="eyebrow">MY ORDERS</p><h1>Your orders</h1></section>
+<main class="container pb-5">
+  <header class="d-flex justify-content-between align-items-center py-4 border-bottom">
+    <a class="brand" routerLink="/">Marketlane</a>
+    <nav class="nav gap-4 small"><a class="nav-link p-0" routerLink="/">Shop</a><a class="nav-link p-0" routerLink="/cart">Cart</a><a class="nav-link p-0" routerLink="/account">My account</a></nav>
+  </header>
+  <section class="mt-5 mb-4"><p class="eyebrow">MY ORDERS</p><h1 class="mt-2 mb-0">Your orders</h1></section>
 
   @if (orders(); as list) {
     @if (list.length === 0) {
-      <div class="card empty"><p>No orders yet.</p><a class="primary" routerLink="/">Start shopping</a></div>
+      <div class="card card-body text-center text-body-secondary"><p>No orders yet.</p><div><a class="btn btn-primary" routerLink="/">Start shopping</a></div></div>
     } @else {
-      <ul class="list">
+      <ul class="list-group">
         @for (order of list; track order.id) {
-          <li class="card row">
-            <div><a class="number" [routerLink]="['/orders', order.id]">{{ order.orderNumber }}</a><span class="muted">{{ order.createdAt | date:'medium' }}</span></div>
-            <span class="muted">{{ order.itemCount }} item(s) · {{ order.shopCount }} shop(s)</span>
-            <span class="status" [attr.data-status]="order.status">{{ order.status }}</span>
-            <strong>{{ order.total | currency }}</strong>
+          <li class="list-group-item py-3">
+            <div class="row g-2 align-items-center">
+              <div class="col-12 col-md d-grid gap-1"><a class="fw-bold text-decoration-none" [routerLink]="['/orders', order.id]">{{ order.orderNumber }}</a><span class="small text-body-secondary">{{ order.createdAt | date:'medium' }}</span></div>
+              <span class="col-auto small text-body-secondary">{{ order.itemCount }} item(s) · {{ order.shopCount }} shop(s)</span>
+              <span class="col-auto"><span class="badge"
+                [class.text-bg-success]="order.status === 'Shipped'"
+                [class.text-bg-info]="order.status === 'Partially shipped'"
+                [class.text-bg-warning]="order.status !== 'Shipped' && order.status !== 'Partially shipped'">{{ order.status }}</span></span>
+              <strong class="col-auto ms-auto text-end" style="min-width: 100px">{{ order.total | currency }}</strong>
+            </div>
           </li>
         }
       </ul>
     }
   } @else {
-    <p class="muted">Loading…</p>
+    <p class="text-body-secondary">Loading…</p>
   }
 </main>
